@@ -514,7 +514,8 @@ def reports_page():
 @pages.route("/reports/chart.png")
 @page_role_required("coordinator", "tutor")
 def reports_chart():
-    return Response(reports.chart_png(_hours_report()), mimetype="image/png",
+    theme = "dark" if request.args.get("theme") == "dark" else "light"
+    return Response(reports.chart_png(_hours_report(), theme=theme), mimetype="image/png",
                     headers={"Cache-Control": "no-store"})
 
 

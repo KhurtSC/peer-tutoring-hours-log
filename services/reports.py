@@ -19,12 +19,12 @@ from models.session import Session  # noqa: E402
 
 CSV_COLUMNS = ("tutor_id", "username", "full_name", "completed_sessions", "hours", "certificate")
 
-# Chart colors: one series, so one hue (blue), text in text colors, on the dark page.
-CHART_BAR = "#338ced"
-CHART_SURFACE = "#1f232b"
-CHART_TEXT = "#e8e9ec"
-CHART_MUTED = "#9c9c9c"
-CHART_GRID = "#343a46"
+# Chart colors per theme: one series, so one hue (blue); text in text colors;
+# the surface matches the page's card color so the chart sits in its card.
+CHART_THEMES = {
+    "light": {"bar": "#257de0", "surface": "#ffffff", "text": "#1d1f23", "muted": "#5b6170", "grid": "#dcdfe5"},
+    "dark": {"bar": "#338ced", "surface": "#1f232b", "text": "#e8e9ec", "muted": "#a4a9b6", "grid": "#343a46"},
+}
 
 
 def hours_by_tutor(tutors, sessions, required=REQUIRED_HOURS):
@@ -69,39 +69,40 @@ def report_csv(report):
     return buffer.getvalue()
 
 
-def chart_png(report, required=REQUIRED_HOURS):
-    """Horizontal bar chart of hours per tutor, as PNG bytes."""
+def chart_png(report, required=REQUIRED_HOURS, theme="light"):
+    """Horizontal bar chart of hours per tutor, as PNG bytes. theme is "light" or "dark"."""
+    colors = CHART_THEMES.get(theme, CHART_THEMES["light"])
     names = [row["full_name"] for row in report][::-1]  # Most hours at the top.
     hours = [row["hours"] for row in report][::-1]
     height = max(2.5, 0.42 * len(names) + 1.3)
     fig, ax = plt.subplots(figsize=(8, height), dpi=110)
     try:
-        fig.patch.set_facecolor(CHART_SURFACE)
-        ax.set_facecolor(CHART_SURFACE)
-        bars = ax.barh(names, hours, height=0.55, color=CHART_BAR)
+        fig.patch.set_facecolor(colors["surface"])
+        ax.set_facecolor(colors["surface"])
+        bars = ax.barh(names, hours, height=0.55, color=colors["bar"])
         top = max(hours + [required]) or 1
         ax.set_xlim(0, top * 1.15)
 
         # Value at the end of each bar, in the text color (not the bar color).
         for bar, value in zip(bars, hours):
             ax.text(bar.get_width() + top * 0.015, bar.get_y() + bar.get_height() / 2,
-                    f"{value:.2f}".rstrip("0").rstrip("."), va="center", fontsize=9, color=CHART_TEXT)
+                    f"{value:.2f}".rstrip("0").rstrip("."), va="center", fontsize=9, color=colors["text"])
 
         # Certificate threshold: a dashed reference line with its name and number.
-        ax.axvline(required, color=CHART_MUTED, linewidth=1.5, linestyle=(0, (6, 4)))
-        ax.text(required, len(names) - 0.4, f" Certificate: {required:g} h", color=CHART_MUTED,
+        ax.axvline(required, color=colors["muted"], linewidth=1.5, linestyle=(0, (6, 4)))
+        ax.text(required, len(names) - 0.4, f" Certificate: {required:g} h", color=colors["muted"],
                 fontsize=9, va="bottom")
 
-        ax.set_xlabel("Completed hours", color=CHART_MUTED)
-        ax.tick_params(colors=CHART_MUTED, labelsize=9)
-        ax.tick_params(axis="y", colors=CHART_TEXT, length=0)
-        ax.grid(axis="x", color=CHART_GRID, linewidth=0.8)
+        ax.set_xlabel("Completed hours", color=colors["muted"])
+        ax.tick_params(colors=colors["muted"], labelsize=9)
+        ax.tick_params(axis="y", colors=colors["text"], length=0)
+        ax.grid(axis="x", color=colors["grid"], linewidth=0.8)
         ax.set_axisbelow(True)
         for side in ("top", "right", "left"):
             ax.spines[side].set_visible(False)
-        ax.spines["bottom"].set_color(CHART_GRID)
+        ax.spines["bottom"].set_color(colors["grid"])
         buffer = io.BytesIO()
-        fig.savefig(buffer, format="png", facecolor=CHART_SURFACE, bbox_inches="tight", pad_inches=0.2)
+        fig.savefig(buffer, format="png", facecolor=colors["surface"], bbox_inches="tight", pad_inches=0.2)
         return buffer.getvalue()
     finally:
         plt.close(fig)  # Free the figure's memory every time, even after an error.

@@ -18,8 +18,12 @@
 
 <h2>Hours per tutor</h2>
 <div class="card">
-  <img src="{{ url_for('pages.reports_chart') }}" style="width:100%; height:auto; display:block"
+  <picture>
+    {# The browser picks the dark chart when the device is in dark mode. #}
+    <source srcset="{{ url_for('pages.reports_chart', theme='dark') }}" media="(prefers-color-scheme: dark)">
+    <img src="{{ url_for('pages.reports_chart') }}" style="width:100%; height:auto; display:block"
        alt="Bar chart of completed hours per tutor. The same numbers are in the table below.">
+  </picture>
 </div>
 
 <div class="table-wrap">

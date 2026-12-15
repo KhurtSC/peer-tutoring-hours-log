@@ -63,6 +63,7 @@ class HoursTests(unittest.TestCase):  # No app or database needed.
         report = reports.hours_by_tutor(self.TUTORS, [session(1, "13:00", "14:30")])
         self.assertTrue(reports.chart_png(report).startswith(b"\x89PNG"))
         self.assertTrue(reports.chart_png([]).startswith(b"\x89PNG"))  # No tutors: still an image.
+        self.assertNotEqual(reports.chart_png(report, theme="dark"), reports.chart_png(report))
 
 
 class ReportPageTests(ApiTestCase):
