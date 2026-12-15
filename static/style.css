@@ -418,8 +418,8 @@ form.stack.picker-on .typed { display: none; }
     repeating-linear-gradient(to bottom, transparent 0 calc(2 * var(--slot) - 1px), var(--line) calc(2 * var(--slot) - 1px) calc(2 * var(--slot))),
     repeating-linear-gradient(to bottom, transparent 0 calc(var(--slot) - 1px), color-mix(in srgb, var(--line) 55%, transparent) calc(var(--slot) - 1px) var(--slot));
 }
-.pk-col:hover:not(.past):not(.holiday) { background: color-mix(in srgb, var(--surface-2) 45%, transparent); }
-.pk-col.past { cursor: not-allowed; background: var(--surface-2); }
+.pk-col:hover:not(.holiday) { background: color-mix(in srgb, var(--surface-2) 45%, transparent); }
+.pk-col.past { background: color-mix(in srgb, var(--surface-2) 60%, transparent); }
 .pk-col.holiday { cursor: not-allowed; background: repeating-linear-gradient(135deg, var(--surface-2) 0 6px, transparent 6px 12px); }
 .pk-free { position: absolute; left: 0; right: 0; z-index: 0; background: var(--green-soft); }
 .pk-col.past .pk-free { opacity: 0.4; }
@@ -475,3 +475,15 @@ form.stack.picker-on .typed { display: none; }
 .pk-event.open.chosen { border-style: solid; box-shadow: 0 0 0 2px var(--amber); }
 .pk-event.tutee { color: var(--red); background: repeating-linear-gradient(135deg, var(--red-soft) 0 5px, var(--surface) 5px 9px);
   border-left: 3px solid var(--red); }
+
+/* Free-time form: one repeating week, so no dates, holidays or all-day row. */
+.picker.weekly .picker-grid { grid-template-columns: var(--gutter) repeat(7, minmax(2.6rem, 1fr)); }
+.picker.weekly .pk-head { height: 2.6rem; justify-content: center; }
+.picker.weekly .pk-dow { font-size: 0.75rem; }
+.picker.weekly .pk-head.picked .pk-dow { color: var(--focus); }
+.picker-legend .slot i { background: var(--green-soft); border-left: 3px solid var(--green); }
+.pk-event.slot { color: var(--ink); background: var(--green-soft); border-left: 3px solid var(--green); }
+@media (max-width: 640px) {
+  .picker.weekly .picker-grid { grid-template-columns: var(--gutter) repeat(7, minmax(1.9rem, 1fr)); }
+  .picker.weekly .pk-dow { font-size: 0.65rem; letter-spacing: 0.02em; }
+}

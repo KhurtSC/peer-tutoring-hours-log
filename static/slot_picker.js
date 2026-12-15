@@ -1,6 +1,8 @@
 /* Week calendar for picking a time, laid out like Google Calendar. Used by
- * the tutee's request form (data.mode "request") and the tutor's booking
- * form (data.mode "session").
+ * the tutee's request form (data.mode "request"), the tutor's booking
+ * form (data.mode "session") and the tutor's free-time form (data.mode
+ * "weekly": Monday to Sunday with no dates, because free times repeat
+ * every week; it fills in the Day box instead of a date).
  *
  * Instead of typing a date and two times, the user clicks (or drags) on the
  * calendar. The picked time is written into the form's normal date/start/end
@@ -29,6 +31,7 @@
   const STEP = 30;            // One row = 30 minutes
   const DAY_KEYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
   const DAY_NAMES = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+  const DAY_FULL = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
   const MONTHS = ["January", "February", "March", "April", "May", "June", "July",
                   "August", "September", "October", "November", "December"];
 
@@ -37,6 +40,8 @@
   const requestSelect = form.elements.request_id; // Booking form
   const tuteeSelect = form.elements.tutee_id;     // Booking form
   const bookingMode = data.mode === "session";
+  const weekly = data.mode === "weekly";            // Free-time form
+  const daySelect = form.elements.day;
 
   // The subject decides which free time is shaded and what the new block says.
   function currentSubject() {
@@ -51,7 +56,8 @@
     return chosen ? String(chosen.tutee_id) : null;
   }
   function eventsOn(key) {
-    const list = data.events.filter((e) => e.date === key);
+    const dayKey = DAY_KEYS[weekday(fromKey(key))];
+    const list = data.events.filter((e) => (e.date ? e.date === key : e.day === dayKey));
     const tutee = chosenTutee();
     if (tutee && data.tutee_busy && data.tutee_busy[tutee]) {
       data.tutee_busy[tutee].filter((b) => b.date === key).forEach((b) => list.push({
@@ -82,11 +88,17 @@
   // ---------------------------------------------------------------- state
   const today = fromKey(data.today);
   let selection = null;                                     // {date, start, end}
-  if (inputs.date.value && inputs.start.value && inputs.end.value) {
+  if (weekly) {
+    // Any one week will do: only the weekday of the picked column is used.
+    if (daySelect.value && inputs.start.value && inputs.end.value) {
+      selection = { date: toKey(addDays(mondayOf(today), DAY_KEYS.indexOf(daySelect.value))),
+                    start: toMin(inputs.start.value), end: toMin(inputs.end.value) };
+    }
+  } else if (inputs.date.value && inputs.start.value && inputs.end.value) {
     selection = { date: inputs.date.value, start: toMin(inputs.start.value), end: toMin(inputs.end.value) };
   }
   const narrow = window.matchMedia("(max-width: 640px)");
-  let daysShown = narrow.matches ? 3 : 7;
+  let daysShown = narrow.matches && !weekly ? 3 : 7;
   let first = startFor(selection ? fromKey(selection.date) : today);
   const holidays = {};      // year -> Set of dates, null while loading, false if unavailable
   const busy = {};          // "start|days" -> {events, error}
@@ -98,8 +110,9 @@
   function visibleDays() {
     return Array.from({ length: daysShown }, (_, i) => addDays(first, i));
   }
-  function isPast(day) { return day < today; }
+  function isPast(day) { return !weekly && day < today; }
   function isHoliday(key) {
+    if (weekly) return false;
     const set = holidays[Number(key.slice(0, 4))];
     return set instanceof Set && set.has(key);
   }
@@ -110,9 +123,9 @@
 
   // ---------------------------------------------------------------- build
   form.classList.add("picker-on");
-  [inputs.date, inputs.start, inputs.end].forEach((input) => { input.required = false; });
+  [inputs.date, inputs.start, inputs.end].filter(Boolean).forEach((input) => { input.required = false; });
 
-  const root = el("div", "full picker");
+  const root = el("div", weekly ? "full picker weekly" : "full picker");
   const bar = el("div", "picker-bar");
   const todayBtn = el("button", "secondary small", "Today");
   const prevBtn = el("button", "secondary small icon-only", "‹");
@@ -123,6 +136,7 @@
   prevBtn.setAttribute("aria-label", "Previous days");
   nextBtn.setAttribute("aria-label", "Next days");
   bar.append(todayBtn, prevBtn, nextBtn, title, google);
+  if (weekly) [todayBtn, prevBtn, nextBtn].forEach((b) => { b.style.display = "none"; });
 
   const legend = el("div", "picker-legend");
   data.legend.forEach(([cls, text]) => {
@@ -144,10 +158,9 @@
     const days = visibleDays();
     const subj = currentSubject();
     const last = days[days.length - 1];
-    title.textContent = first.getMonth() === last.getMonth()
+    title.textContent = weekly ? "Every week" : first.getMonth() === last.getMonth()
       ? `${MONTHS[first.getMonth()]} ${first.getFullYear()}`
       : `${MONTHS[first.getMonth()].slice(0, 3)} ${first.getFullYear() === last.getFullYear() ? "" : first.getFullYear() + " "}– ${MONTHS[last.getMonth()].slice(0, 3)} ${last.getFullYear()}`;
-    prevBtn.disabled = addDays(first, -1) < (daysShown === 7 ? mondayOf(today) : today);
 
     const grid = el("div", "picker-grid");
     grid.style.setProperty("--days", daysShown);
@@ -159,18 +172,23 @@
       const key = toKey(day);
       const head = el("button", "pk-head");
       head.type = "button";
-      head.append(el("span", "pk-dow", DAY_NAMES[weekday(day)]), el("span", "pk-num", day.getDate()));
-      if (key === data.today) head.classList.add("today");
+      if (weekly) {
+        head.append(el("span", "pk-dow", DAY_NAMES[weekday(day)]));
+      } else {
+        head.append(el("span", "pk-dow", DAY_NAMES[weekday(day)]), el("span", "pk-num", day.getDate()));
+        if (key === data.today) head.classList.add("today");
+      }
       if (selection && selection.date === key) head.classList.add("picked");
-      head.disabled = isPast(day) || isHoliday(key);
-      head.setAttribute("aria-label", `${DAY_NAMES[weekday(day)]} ${day.getDate()} ${MONTHS[day.getMonth()]}`);
+      head.disabled = isHoliday(key);
+      head.setAttribute("aria-label", weekly ? DAY_FULL[weekday(day)]
+        : `${DAY_NAMES[weekday(day)]} ${day.getDate()} ${MONTHS[day.getMonth()]}`);
       head.addEventListener("click", () => pickDay(key));
       grid.append(head);
     });
 
     // All-day row: holidays and all-day Google events.
-    grid.append(el("div", "pk-corner pk-allday-label", "all day"));
-    days.forEach((day) => {
+    if (!weekly) grid.append(el("div", "pk-corner pk-allday-label", "all day"));
+    if (!weekly) days.forEach((day) => {
       const key = toKey(day);
       const cell = el("div", "pk-allday");
       if (isHoliday(key)) cell.append(el("span", "pk-chip holiday", "Public holiday"));
@@ -230,7 +248,7 @@
         col.append(node);
       });
 
-      if (key === data.today) {
+      if (key === data.today && !weekly) {
         const now = new Date(Date.now() + 8 * 3600 * 1000);  // Philippine time
         const nowMin = now.getUTCHours() * 60 + now.getUTCMinutes();
         if (nowMin > START_MIN && nowMin < END_MIN) {
@@ -296,8 +314,8 @@
     const day = fromKey(selection.date);
     const length = selection.end - selection.start;
     const line = el("div", "pk-picked");
-    line.append(el("strong", null,
-      `${DAY_NAMES[weekday(day)]}, ${day.getDate()} ${MONTHS[day.getMonth()]} ${day.getFullYear()}`));
+    line.append(el("strong", null, weekly ? `Every ${DAY_FULL[weekday(day)]}`
+      : `${DAY_NAMES[weekday(day)]}, ${day.getDate()} ${MONTHS[day.getMonth()]} ${day.getFullYear()}`));
     line.append(document.createTextNode(
       ` · ${hhmm(selection.start)}–${hhmm(selection.end)} (${length % 60 ? (length / 60).toFixed(1) : length / 60} h)`));
     summary.append(line);
@@ -320,10 +338,15 @@
     const dk = DAY_KEYS[weekday(day)];
     const free = data.free.some((f) => (!subj || f.subject === subj) && f.day === dk &&
       toMin(f.start) <= selection.start && toMin(f.end) >= selection.end);
+    if (isPast(day)) {
+      notes.append(el("li", "warn", "This date has already passed."));
+    }
     if (isHoliday(selection.date)) {
       notes.append(el("li", "bad", "This is a public holiday, so no session can be booked on it."));
     }
-    if (bookingMode) {
+    if (weekly) {
+      // Only overlaps with the tutor's other free times are worth a note.
+    } else if (bookingMode) {
       notes.append(free
         ? el("li", "good", "This is inside the free time you listed.")
         : el("li", "warn", "This is outside the free time you listed. You can still book it."));
@@ -347,7 +370,8 @@
     start = Math.max(START_MIN, start);
     end = Math.min(END_MIN, Math.max(end, start + STEP));
     selection = { date, start, end };
-    inputs.date.value = date;
+    if (inputs.date) inputs.date.value = date;
+    if (weekly) daySelect.value = DAY_KEYS[weekday(fromKey(date))];
     inputs.start.value = hhmm(start);
     inputs.end.value = hhmm(end);
     showError = false;
@@ -377,7 +401,7 @@
   }
 
   function usable(col) {
-    return !col.classList.contains("past") && !col.classList.contains("holiday");
+    return !col.classList.contains("holiday");  // Past days can be picked, with a warning.
   }
 
   let drag = null;
@@ -437,6 +461,7 @@
 
   // ---------------------------------------------------------------- loading
   function loadHolidays() {
+    if (weekly) return;
     const years = new Set(visibleDays().map((d) => d.getFullYear()));
     years.forEach((year) => {
       if (year in holidays) return;
@@ -450,7 +475,7 @@
   }
 
   function loadBusy() {
-    if (!data.google_connected) return;
+    if (weekly || !data.google_connected) return;
     const key = `${toKey(first)}|${daysShown}`;
     if (key in busy) return;
     busy[key] = { events: [], error: null };
@@ -479,7 +504,14 @@
       else render();
     });
   }
+  if (weekly) {
+    daySelect.addEventListener("change", () => {
+      const key = toKey(addDays(first, DAY_KEYS.indexOf(daySelect.value)));
+      if (selection) setSelection(key, selection.start, selection.end);
+    });
+  }
   narrow.addEventListener("change", () => {
+    if (weekly) return;
     daysShown = narrow.matches ? 3 : 7;
     go(startFor(selection ? fromKey(selection.date) : first));
   });

@@ -5,8 +5,7 @@ editing, cancelling or deleting a session adds, updates or removes the event in 
 tutee's Google Calendars automatically (`services/google_sync.py`).
 
 The feature stays switched off until `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` are set. Until
-then the Calendar page says "Not set up yet", and the **Add to Google Calendar** buttons on the
-Sessions page still work without any setup.
+then the Calendar page says "Not set up yet" and nothing is sent to Google.
 
 ## 1. Create the Google Cloud project (once, about 10 minutes)
 
@@ -75,6 +74,12 @@ On the booking form the tutor sees their own free times, their own sessions
 (a clash is marked, because the server refuses it), the open requests (click
 one to pick it; this fills in the tutee and time) and, for the chosen tutee,
 the times they already have a session with another tutor (times only).
+
+The tutor's **Free times** form uses the same calendar in a weekly mode:
+Monday to Sunday with no dates (free times repeat every week). Picking a slot
+fills in the Day, From and To boxes, and the tutor's other free times are drawn
+on it. Past days can be picked on the dated calendars, with a warning, because
+the app accepts past dates.
 
 The Calendar page is not in the menu. Users reach it from the "Connect Google
 Calendar" links on the calendars and on the Sessions page.

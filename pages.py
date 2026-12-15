@@ -241,6 +241,25 @@ def _own_slot(slot_id):
     return slot
 
 
+_DAY_NAMES = dict(zip(DAYS, ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")))
+
+
+def _slot_picker_data(user, editing_id=None):
+    """The free-time form calendar: one repeating week with the tutor's free times."""
+    events = [{"day": slot["day"], "start": slot["start_time"], "end": slot["end_time"],
+               "kind": "slot", "status": None, "title": slot["subject"], "note": "free time",
+               "clash": f"You already listed {slot['subject']} on {_DAY_NAMES[slot['day']]}s, "
+                        f"{slot['start_time']}–{slot['end_time']}."}
+              for slot in db.get_availability(tutor_id=user.id) if slot["id"] != editing_id]
+    return {
+        "mode": "weekly",
+        "today": datetime.now(calendar.PHILIPPINE_TIME).strftime("%Y-%m-%d"),
+        "events": events,
+        "free": [],
+        "legend": [["slot", "Your free times"], ["sel", "New free time"]],
+    }
+
+
 @pages.route("/availability", methods=["GET", "POST"])
 @page_role_required("tutor")
 def availability_page():
@@ -257,7 +276,8 @@ def availability_page():
             return redirect(url_for("pages.availability_page"))
     slots = db.get_availability(current_user().id)
     slots.sort(key=lambda slot: (DAYS.index(slot["day"]), slot["start_time"]))
-    return render_template("availability.html", slots=slots, form=form, error=error), \
+    return render_template("availability.html", slots=slots, form=form, error=error,
+                           picker=_slot_picker_data(current_user())), \
         (400 if error else 200)
 
 
@@ -279,7 +299,8 @@ def availability_edit(slot_id):
         else:
             flash("Free time saved.", "success")
             return redirect(url_for("pages.availability_page"))
-    return render_template("availability_edit.html", form=form, slot_id=slot_id, error=error), \
+    return render_template("availability_edit.html", form=form, slot_id=slot_id, error=error,
+                           picker=_slot_picker_data(current_user(), editing_id=slot_id)), \
         (400 if error else 200)
 
 
@@ -491,17 +512,8 @@ def sessions_page():
     if status not in SESSION_STATUSES:
         status = None
     names = _names()
-    subjects = _request_subjects()
-    rows = []
-    for row in db.get_sessions(status=status):
-        if not user.can_view_session(row):
-            continue
-        session_dict = Session.from_row(row).to_dict()
-        if row["status"] == "scheduled":  # Only upcoming sessions belong in a calendar.
-            session_dict["google_calendar_url"] = calendar.google_calendar_url(
-                row, names.get(row["tutor_id"], "?"), names.get(row["tutee_id"], "?"),
-                subjects.get(row["request_id"]))
-        rows.append(session_dict)
+    rows = [Session.from_row(row).to_dict() for row in db.get_sessions(status=status)
+            if user.can_view_session(row)]
     rows.sort(key=lambda row: (row["date"], row["start_time"]), reverse=True)
     return render_template("sessions.html", sessions=rows, status=status, names=names,
                            google_connected=google_sync.is_configured() and google_sync.is_connected(user.id))
@@ -510,22 +522,6 @@ def sessions_page():
 def _request_subjects():
     """{request id: subject}, so a calendar event can say what the session is about."""
     return {row["id"]: row["subject"] for row in db.get_requests()}
-
-
-@pages.route("/sessions/<int:session_id>/calendar.ics")
-@page_role_required()
-def session_ics(session_id):
-    """The session as a calendar file for Outlook, Apple Calendar or Google Calendar."""
-    row = _get_or_404(db.get_session, session_id)
-    if not current_user().can_view_session(row):
-        return _not_allowed("You can only add your own sessions to a calendar.")
-    if row["status"] != "scheduled":
-        abort(404)  # Only upcoming sessions belong in a calendar.
-    names = _names()
-    text = calendar.ics_text(row, names.get(row["tutor_id"], "?"), names.get(row["tutee_id"], "?"),
-                             _request_subjects().get(row["request_id"]))
-    return Response(text, mimetype="text/calendar",
-                    headers={"Content-Disposition": f"attachment; filename=session-{session_id}.ics"})
 
 
 @pages.route("/sessions/new", methods=["GET", "POST"])

@@ -39,12 +39,6 @@
           {% if me.role != 'tutee' %}<td>{{ names.get(s.tutee_id, '?') }}</td>{% endif %}
           <td><span class="badge {{ s.status }}">{{ s.status }}</span></td>
           <td class="actions">
-            {% if s.google_calendar_url and not google_connected %}
-              <a class="button small secondary" href="{{ s.google_calendar_url }}" target="_blank" rel="noopener"
-                 title="Opens Google Calendar with this session filled in">Add to Google Calendar</a>
-              <a class="button small secondary" href="{{ url_for('pages.session_ics', session_id=s.id) }}"
-                 title="Calendar file for Outlook, Apple Calendar or Google Calendar">.ics</a>
-            {% endif %}
             {% if me.role == 'tutor' %}
               {% if s.status == 'scheduled' %}
                 <form method="post" action="{{ url_for('pages.session_status', session_id=s.id, action='complete') }}">

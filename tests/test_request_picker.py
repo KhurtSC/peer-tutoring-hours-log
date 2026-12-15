@@ -167,3 +167,22 @@ class HolidayJsonTests(GoogleTestCase):
     def test_year_out_of_range(self):
         self.login_as(self.tutee)
         self.assertEqual(self.client.get("/calendar/holidays/1900.json").status_code, 400)
+
+
+class FreeTimePickerTests(GoogleTestCase):
+    def test_free_time_form_uses_a_weekly_calendar(self):
+        self.make_slot(self.tutor, subject="Physics", day="tue")
+        self.login_as(self.tutor)
+        html = self.client.get("/availability").get_data(as_text=True)
+        self.assertIn("data-slot-picker", html)
+        data = picker_data(html)
+        self.assertEqual(data["mode"], "weekly")
+        self.assertEqual(len(data["events"]), 1)
+        self.assertEqual(data["events"][0]["day"], "tue")
+        self.assertIn("Physics on Tuesdays", data["events"][0]["clash"])
+
+    def test_edit_leaves_out_the_slot_being_edited(self):
+        slot_id = self.make_slot(self.tutor)
+        self.login_as(self.tutor)
+        data = picker_data(self.client.get(f"/availability/{slot_id}/edit").get_data(as_text=True))
+        self.assertEqual(data["events"], [])
