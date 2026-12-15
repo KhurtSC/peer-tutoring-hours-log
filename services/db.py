@@ -315,3 +315,11 @@ def delete_calendar_event(session_id, user_id):
     with _connect() as connection:
         connection.execute("DELETE FROM calendar_events WHERE session_id = ? AND user_id = ?",
                            (session_id, user_id))
+
+
+def get_calendar_event_ids(user_id):
+    """The Google event ids this app created in a user's calendar."""
+    with _connect() as connection:
+        rows = connection.execute("SELECT event_id FROM calendar_events WHERE user_id = ?",
+                                  (user_id,)).fetchall()
+    return {row["event_id"] for row in rows}

@@ -16,10 +16,11 @@ pipeline/validate.py.
 import csv
 import os
 import secrets
+from datetime import datetime, timedelta
 from functools import wraps
 
 from flask import (Blueprint, Response, abort, current_app, flash, redirect, render_template,
-                   request, send_from_directory, url_for)
+                   jsonify, request, send_from_directory, url_for)
 from flask import session as flask_session  # The login cookie; not a tutoring Session.
 from werkzeug.exceptions import TooManyRequests
 
@@ -303,6 +304,28 @@ def _own_request(request_id):
     return row
 
 
+def _picker_data(user, editing_id=None):
+    """What the request-form calendar draws: today (Philippine time), the
+    tutee's own open requests, and when tutors are free for each subject."""
+    mine = [{"date": r["date"], "start": r["start_time"], "end": r["end_time"],
+             "subject": r["subject"], "status": r["status"]}
+            for r in db.get_requests()
+            if r["tutee_id"] == user.id and r["id"] != editing_id
+            and r["status"] in ("pending", "matched", "unmatched")]
+    free = sorted({(slot["subject"], slot["day"], slot["start_time"], slot["end_time"])
+                   for slot in db.get_availability()})
+    return {
+        "today": datetime.now(calendar.PHILIPPINE_TIME).strftime("%Y-%m-%d"),
+        "requests": mine,
+        "free": [{"subject": s, "day": d, "start": a, "end": b} for s, d, a, b in free],
+        "google_configured": google_sync.is_configured(),
+        "google_connected": google_sync.is_configured() and google_sync.is_connected(user.id),
+        "calendar_url": url_for("pages.calendar_page"),
+        "busy_url": url_for("pages.calendar_busy"),
+        "holidays_url": url_for("pages.calendar_holidays", year=0).replace("/0.json", "/"),
+    }
+
+
 @pages.route("/requests", methods=["GET", "POST"])
 @page_role_required()
 def requests_page():
@@ -323,8 +346,9 @@ def requests_page():
     # Each role decides what it may see (polymorphism: can_view_request).
     rows = [row for row in db.get_requests() if user.can_view_request(row)]
     rows.sort(key=lambda row: (row["date"], row["start_time"]))
+    picker = _picker_data(user) if user.role == "tutee" else None
     return render_template("requests.html", requests=rows, names=_names(), form=form,
-                           error=error), (400 if error else 200)
+                           picker=picker, error=error), (400 if error else 200)
 
 
 @pages.route("/requests/<int:request_id>")
@@ -364,7 +388,8 @@ def request_edit(request_id):
         else:
             flash("Request saved.", "success")
             return redirect(url_for("pages.request_detail", request_id=request_id))
-    return render_template("request_edit.html", form=form, request_id=request_id, error=error), \
+    return render_template("request_edit.html", form=form, request_id=request_id, error=error,
+                           picker=_picker_data(current_user(), editing_id=request_id)), \
         (400 if error else 200)
 
 
@@ -538,6 +563,34 @@ def calendar_page():
     token = db.get_google_token(user.id)
     return render_template("calendar.html", configured=google_sync.is_configured(),
                            connected=token is not None, connected_at=token["connected_at"] if token else None)
+
+
+@pages.route("/calendar/busy.json")
+@page_role_required()
+def calendar_busy():
+    """The signed-in user's Google Calendar events for one week of the picker."""
+    try:
+        start = datetime.strptime(request.args.get("start", ""), "%Y-%m-%d")
+    except ValueError:
+        return jsonify(error="start must be a date in YYYY-MM-DD format."), 400
+    days = min(max(request.args.get("days", 7, type=int), 1), 31)
+    end = start + timedelta(days=days)
+    try:
+        items = google_sync.busy_times(current_user().id, start.strftime("%Y-%m-%d"),
+                                       end.strftime("%Y-%m-%d"))
+    except google_sync.GoogleError as error:
+        return jsonify(connected=True, events=[], error=error.message)
+    return jsonify(connected=items is not None, events=items or [])
+
+
+@pages.route("/calendar/holidays/<int:year>.json")
+@page_role_required()
+def calendar_holidays(year):
+    """Public holidays for the picker. available=false when Nager.Date is down."""
+    if not 2000 <= year <= 2100:
+        return jsonify(error="year out of range."), 400
+    dates = holidays.holidays_for_year(year)
+    return jsonify(year=year, available=dates is not None, dates=sorted(dates or []))
 
 
 @pages.post("/calendar/connect")

@@ -53,6 +53,26 @@ Never commit them.
 4. Book, edit, cancel and delete a session: the event appears, changes and disappears in
    Google Calendar.
 
+## The calendar on the request form
+
+Tutees pick a time on a week calendar (`static/slot_picker.js`) instead of
+typing a date and two times: click a slot for one hour, or drag for a longer
+time, then fine-tune with Earlier / Later / Shorter / Longer. The script only
+fills in the form's normal `date`, `start_time` and `end_time` fields, so the
+server checks the request with the same rules as before. Without JavaScript the
+typed boxes are shown instead.
+
+The calendar draws:
+
+- green shading where a tutor has listed free time for the chosen subject,
+- the tutee's own open requests,
+- public holidays (`/calendar/holidays/<year>.json`, from the Nager.Date cache); those days cannot be picked,
+- the tutee's own Google Calendar events, if they connected Google
+  (`/calendar/busy.json`, read with the same `calendar.events` permission;
+  events the app created for sessions are left out, and events marked "free" in Google are ignored).
+
+Google events are only read for the signed-in user and are never stored.
+
 ## How it behaves
 
 | Situation | What happens |
@@ -62,6 +82,7 @@ Never commit them.
 | The user removed the app's access in their Google account | The next sync gets `invalid_grant` and the app disconnects that user. |
 | The user presses **Disconnect** | The app asks Google to cancel the access and forgets the tokens. Events already added stay in the calendar. |
 | Render restarts and the database is wiped | Connections are lost with the rest of the data; users connect again. |
+| The request calendar cannot read Google | The week still shows; the top line says Google Calendar could not be read. |
 | An event is edited in Google Calendar | The app does not see it. The app's own session is what counts for clashes and hours. |
 
 ## Security notes

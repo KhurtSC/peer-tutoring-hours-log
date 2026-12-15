@@ -257,3 +257,49 @@ def sync_all_for_user(user_id):
         except GoogleError as error:
             problems.append(error.message)
     return synced, problems
+
+
+# ---------------------------------------------------------------- busy times
+
+def busy_times(user_id, start_date, end_date):
+    """The user's own Google Calendar events from start_date up to (not
+    including) end_date, both 'YYYY-MM-DD', for the request-form calendar.
+
+    Returns None if sync is off or the user is not connected. Raises
+    GoogleError if Google cannot be read. Events this app created (booked
+    sessions) are left out, because the page already shows those.
+    Each item: {"title", "date", "start", "end"} with HH:MM times in
+    Philippine time, or {"title", "date", "all_day": True}.
+    """
+    access_token = _access_token(user_id) if is_configured() else None
+    if not access_token:
+        return None
+    params = urlencode({
+        "timeMin": f"{start_date}T00:00:00+08:00",
+        "timeMax": f"{end_date}T00:00:00+08:00",
+        "timeZone": TIME_ZONE,
+        "singleEvents": "true",
+        "orderBy": "startTime",
+        "maxResults": 250,
+    })
+    response = _call("GET", f"{EVENTS_URL}?{params}", access_token)
+    if response.status_code != 200:
+        raise GoogleError(f"Google Calendar said {response.status_code}.")
+    ours = db.get_calendar_event_ids(user_id)
+    items = []
+    for event in response.json().get("items", []):
+        if event.get("id") in ours or event.get("status") == "cancelled":
+            continue
+        if event.get("transparency") == "transparent":
+            continue  # Marked "free" in Google, so it does not block time.
+        title = event.get("summary") or "Busy"
+        start, end = event.get("start", {}), event.get("end", {})
+        if "date" in start:
+            items.append({"title": title, "date": start["date"], "all_day": True})
+        elif "dateTime" in start and "dateTime" in end:
+            # With timeZone set, Google returns e.g. 2026-12-15T13:00:00+08:00.
+            start_text, end_text = start["dateTime"], end["dateTime"]
+            same_day = start_text[:10] == end_text[:10]
+            items.append({"title": title, "date": start_text[:10], "start": start_text[11:16],
+                          "end": end_text[11:16] if same_day else "24:00"})
+    return items
