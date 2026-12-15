@@ -21,10 +21,10 @@ CSV_COLUMNS = ("tutor_id", "username", "full_name", "completed_sessions", "hours
 
 # Chart colors: one series, so one hue (blue), text in text colors, on the dark page.
 CHART_BAR = "#338ced"
-CHART_SURFACE = "#222222"
-CHART_TEXT = "#dddddd"
+CHART_SURFACE = "#1f232b"
+CHART_TEXT = "#e8e9ec"
 CHART_MUTED = "#9c9c9c"
-CHART_GRID = "#3a3a3a"
+CHART_GRID = "#343a46"
 
 
 def hours_by_tutor(tutors, sessions, required=REQUIRED_HOURS):
