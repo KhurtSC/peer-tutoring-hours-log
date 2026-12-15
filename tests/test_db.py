@@ -17,7 +17,17 @@ class DatabaseTests(ApiTestCase):
     def test_rows_are_plain_dicts_with_contract_keys(self):
         row = self.run_db(db.get_users, "tutee")[0]
         self.assertIsInstance(row, dict)
-        self.assertEqual(set(row), {"id", "full_name", "email", "password_hash", "role"})
+        self.assertEqual(set(row), {"id", "username", "full_name", "email", "password_hash", "role"})
+
+    def test_get_user_by_username_ignores_case_and_spaces(self):
+        username = self.username_of(self.tutor)
+        self.assertEqual(self.run_db(db.get_user_by_username, f" {username.upper()} ")["id"], self.tutor)
+        self.assertIsNone(self.run_db(db.get_user_by_username, "nobody"))
+
+    def test_username_must_be_unique(self):
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.run_db(db.add_user, {"username": self.username_of(self.tutor), "full_name": "Dup",
+                                      "email": "dup@example.com", "password_hash": "x", "role": "tutor"})
 
     def test_get_user_by_email_ignores_case_and_spaces(self):
         email = self.email_of(self.tutor)

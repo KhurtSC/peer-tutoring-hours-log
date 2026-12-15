@@ -12,6 +12,9 @@ import tempfile
 os.environ["DATABASE_PATH"] = os.path.join(tempfile.mkdtemp(prefix="tutoring-tests-"), "import.db")
 os.environ["AUTO_SEED"] = "0"
 os.environ["SECRET_KEY"] = "test-only-secret"
+# Blank (not missing) so a SEED_PASSWORD in someone's .env cannot leak into tests:
+# load_dotenv() never overrides a variable that already exists.
+os.environ["SEED_PASSWORD"] = ""
 
 import unittest  # noqa: E402  (imports below must come after the environment setup)
 from unittest.mock import patch  # noqa: E402
@@ -21,7 +24,7 @@ from werkzeug.security import generate_password_hash  # noqa: E402
 from app import create_app  # noqa: E402
 from services import db  # noqa: E402
 
-TEST_PASSWORD = "password123"
+TEST_PASSWORD = "Strong#Test2026"
 # Hashing is deliberately slow, so hash the shared test password only once.
 TEST_PASSWORD_HASH = generate_password_hash(TEST_PASSWORD)
 
@@ -57,9 +60,13 @@ class ApiTestCase(unittest.TestCase):
             return function(*args, **kwargs)
 
     def make_user(self, role, full_name):
-        email = full_name.lower().replace(" ", ".") + "@test.example.com"
-        return self.run_db(db.add_user, {"full_name": full_name, "email": email,
+        username = full_name.lower().replace(" ", ".")  # "Cora Lim" -> "cora.lim"
+        return self.run_db(db.add_user, {"username": username, "full_name": full_name,
+                                         "email": username + "@test.example.com",
                                          "password_hash": TEST_PASSWORD_HASH, "role": role})
+
+    def username_of(self, user_id):
+        return self.run_db(db.get_user, user_id)["username"]
 
     def email_of(self, user_id):
         return self.run_db(db.get_user, user_id)["email"]

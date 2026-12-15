@@ -5,12 +5,15 @@ import unittest
 
 from models.errors import ValidationError
 from pipeline.validate import validate_availability, validate_request
-from services.validation import clean_date, clean_id, clean_time, validate_session, validate_user
+from services.validation import (
+    clean_date, clean_id, clean_time, validate_password, validate_session, validate_user,
+    validate_username,
+)
 
 
 def user_data(**changes):
-    data = {"full_name": "Ana Cruz", "email": "Ana@Example.com", "password": "longenough",
-            "role": "tutee"}
+    data = {"username": "ana.cruz", "full_name": "Ana Cruz", "email": "Ana@Example.com",
+            "password": "Strong#Pass2026", "role": "tutee"}
     data.update(changes)
     return data
 
@@ -46,7 +49,8 @@ class HelperTests(unittest.TestCase):
 
 class UserValidationTests(unittest.TestCase):
     def test_valid_user_is_cleaned(self):
-        cleaned = validate_user(user_data(full_name="  Ana Cruz  "))
+        cleaned = validate_user(user_data(full_name="  Ana Cruz  ", username=" Ana.Cruz "))
+        self.assertEqual(cleaned["username"], "ana.cruz")
         self.assertEqual(cleaned["email"], "ana@example.com")
         self.assertEqual(cleaned["full_name"], "Ana Cruz")
 
@@ -58,10 +62,13 @@ class UserValidationTests(unittest.TestCase):
         with self.assertRaises(ValidationError):
             validate_user(user_data(role="admin"))
 
-    def test_password_boundary(self):
-        self.assertIn("password", validate_user(user_data(password="12345678")))  # exactly 8
+    def test_missing_username(self):
         with self.assertRaises(ValidationError):
-            validate_user(user_data(password="1234567"))  # 7 is too short
+            validate_user(user_data(username=None))
+
+    def test_weak_password_is_refused(self):
+        with self.assertRaises(ValidationError):
+            validate_user(user_data(password="longenough"))
 
     def test_password_optional_when_editing(self):
         data = user_data()
@@ -73,6 +80,58 @@ class UserValidationTests(unittest.TestCase):
     def test_name_too_short(self):
         with self.assertRaises(ValidationError):
             validate_user(user_data(full_name="A"))
+
+
+class UsernameTests(unittest.TestCase):
+    def test_valid_usernames(self):
+        for username in ("tutor7", "ana.cruz", "j_dela-cruz", "abc"):
+            self.assertEqual(validate_username(username), username)
+
+    def test_length_boundaries(self):
+        self.assertEqual(validate_username("a" * 30), "a" * 30)  # 30 is the maximum
+        for username in ("ab", "a" * 31):                          # 2 and 31 are out
+            with self.assertRaises(ValidationError):
+                validate_username(username)
+
+    def test_invalid_usernames(self):
+        for username in ("7tutor", "ana cruz", "ana@cruz", "", None, 42):
+            with self.subTest(username=username):
+                with self.assertRaises(ValidationError):
+                    validate_username(username)
+
+
+class PasswordTests(unittest.TestCase):
+    def test_strong_password(self):
+        self.assertEqual(validate_password("Strong#Pass2026"), "Strong#Pass2026")
+
+    def test_length_boundaries(self):
+        self.assertEqual(validate_password("Abcdefgh#123"), "Abcdefgh#123")  # exactly 12
+        with self.assertRaises(ValidationError):
+            validate_password("Abcdefg#123")                                  # 11 is too short
+        validate_password("Aa1#" + "x" * 124)                                 # exactly 128
+        with self.assertRaises(ValidationError):
+            validate_password("Aa1#" + "x" * 125)                             # 129 is too long
+
+    def test_each_character_kind_is_required(self):
+        cases = {"lowercase": "ABCDEFGH#1234", "uppercase": "abcdefgh#1234",
+                 "digit": "Abcdefgh#xyzw", "symbol": "Abcdefgh12345"}
+        for missing, password in cases.items():
+            with self.subTest(missing=missing):
+                with self.assertRaises(ValidationError) as caught:
+                    validate_password(password)
+                self.assertIn(missing, caught.exception.message)
+
+    def test_common_password_is_refused(self):
+        with self.assertRaises(ValidationError):
+            validate_password("P@ssw0rd1234")
+
+    def test_password_containing_username_is_refused(self):
+        with self.assertRaises(ValidationError):
+            validate_password("Tutor7#Secret2026", username="tutor7")
+
+    def test_not_text_is_refused(self):
+        with self.assertRaises(ValidationError):
+            validate_password(123456789012)
 
 
 class SessionValidationTests(unittest.TestCase):

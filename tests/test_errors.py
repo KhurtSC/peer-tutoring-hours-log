@@ -64,8 +64,8 @@ class ErrorFormatTests(ApiTestCase):
     def test_conflict_is_409(self):
         self.login_as(self.coordinator)
         response = self.client.post("/api/users", json={
-            "full_name": "Copy Cat", "email": self.email_of(self.tutor),
-            "password": "longenough", "role": "tutor"})
+            "username": "copy.cat", "full_name": "Copy Cat", "email": self.email_of(self.tutor),
+            "password": "Strong#Pass2026", "role": "tutor"})
         self.assert_error(response, 409)
 
     def test_schedule_conflict_is_409(self):

@@ -14,12 +14,13 @@ FAST_HASH = generate_password_hash("secret123", method="pbkdf2:sha256:1000")
 
 class UserTests(unittest.TestCase):
     def setUp(self):
-        self.coordinator = Coordinator(1, "Cora Lim", "cora@example.com", FAST_HASH)
-        self.tutor = Tutor(2, "Tomas Reyes", "tomas@example.com", FAST_HASH)
-        self.tutee = Tutee(3, "Ella Santos", "ella@example.com", FAST_HASH)
+        self.coordinator = Coordinator(1, "cora", "Cora Lim", "cora@example.com", FAST_HASH)
+        self.tutor = Tutor(2, "tomas", "Tomas Reyes", "tomas@example.com", FAST_HASH)
+        self.tutee = Tutee(3, "ella", "Ella Santos", "ella@example.com", FAST_HASH)
 
     def test_constructor_sets_fields_and_role(self):
         self.assertEqual(self.tutor.id, 2)
+        self.assertEqual(self.tutor.username, "tomas")
         self.assertEqual(self.tutor.full_name, "Tomas Reyes")
         self.assertEqual(self.tutor.role, "tutor")
         self.assertEqual(self.coordinator.role, "coordinator")
@@ -46,11 +47,11 @@ class UserTests(unittest.TestCase):
 
     def test_check_password_without_hash_is_false(self):
         # Boundary: a user built without a hash can never log in.
-        self.assertFalse(Tutor(9, "No Hash", "nohash@example.com").check_password(""))
+        self.assertFalse(Tutor(9, "nohash", "No Hash", "nohash@example.com").check_password(""))
 
     def test_to_dict_hides_password_hash(self):
         data = self.tutee.to_dict()
-        self.assertEqual(data, {"id": 3, "full_name": "Ella Santos",
+        self.assertEqual(data, {"id": 3, "username": "ella", "full_name": "Ella Santos",
                                 "email": "ella@example.com", "role": "tutee"})
         self.assertNotIn(FAST_HASH, str(data))
 
@@ -70,7 +71,7 @@ class UserTests(unittest.TestCase):
         self.assertFalse(self.tutee.can("manage_sessions"))
 
     def test_base_user_denies_everything(self):
-        user = User(5, "Plain User", "plain@example.com", "tutee")
+        user = User(5, "plain", "Plain User", "plain@example.com", "tutee")
         self.assertFalse(user.can("manage_requests"))
         self.assertFalse(user.can_view_request({"tutee_id": 5, "status": "pending"}))
         self.assertFalse(user.can_view_session({"tutor_id": 5, "tutee_id": 5}))
@@ -102,13 +103,14 @@ class UserTests(unittest.TestCase):
     def test_from_row_builds_the_right_subclass(self):
         expected = {"coordinator": Coordinator, "tutor": Tutor, "tutee": Tutee}
         for role, user_class in expected.items():
-            row = {"id": 1, "full_name": "Some One", "email": "a@example.com",
+            row = {"id": 1, "username": "someone", "full_name": "Some One", "email": "a@example.com",
                    "password_hash": FAST_HASH, "role": role}
             self.assertIsInstance(User.from_row(row), user_class)
 
     def test_from_row_unknown_role(self):
         with self.assertRaises(ValueError):
-            User.from_row({"id": 1, "full_name": "X Y", "email": "x@example.com", "role": "admin"})
+            User.from_row({"id": 1, "username": "xy", "full_name": "X Y", "email": "x@example.com",
+                           "role": "admin"})
 
 
 class SessionTests(unittest.TestCase):

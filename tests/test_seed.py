@@ -1,9 +1,12 @@
 """scripts/seed.py: enough data, no double-booking, and safe to run twice."""
 
+import os
 import unittest
+from unittest.mock import patch
 
 from models.constants import REQUEST_STATUSES, ROLES, SESSION_STATUSES
-from scripts.seed import DEMO_PASSWORD, seed
+from models.errors import ValidationError
+from scripts.seed import DEMO_PASSWORD, seed, seed_password
 from services import db
 from services.matching import overlaps
 from tests.base import ApiTestCase
@@ -51,9 +54,23 @@ class SeedTests(ApiTestCase):
 
     def test_demo_logins_work(self):
         for role in ROLES:
-            response = self.client.post("/api/login", json={"email": f"{role}1@example.com",
+            response = self.client.post("/api/login", json={"username": f"{role}1",
                                                             "password": DEMO_PASSWORD})
             self.assertEqual(response.status_code, 200, role)
+
+    def test_usernames_follow_the_pattern(self):
+        usernames = {row["username"] for row in self.run_db(db.get_users)}
+        for role in ROLES:
+            for number in (1, 20):
+                self.assertIn(f"{role}{number}", usernames)
+
+    def test_demo_password_passes_the_password_rules(self):
+        self.assertEqual(seed_password(), DEMO_PASSWORD)
+
+    def test_weak_seed_password_is_refused(self):
+        with patch.dict(os.environ, {"SEED_PASSWORD": "weak"}):
+            with self.assertRaises(ValidationError):
+                seed_password()
 
     def test_only_made_up_emails(self):
         emails = [row["email"] for row in self.run_db(db.get_users)]
