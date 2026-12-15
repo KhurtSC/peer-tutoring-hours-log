@@ -1,5 +1,6 @@
 """/api/pipeline/last-run and the pages Member 2 owns (/architecture)."""
 
+import os
 import unittest
 
 from pipeline.run import run_pipeline
@@ -14,7 +15,9 @@ class PipelineApiTests(ApiTestCase):
         self.assertEqual(response.get_json(), {"run_id": None, "stages": []})
 
     def test_last_run_has_every_stage(self):
-        run_id = self.run_db(run_pipeline)
+        # Write the rejected rows to the test's temp folder, not the real data/processed/.
+        rejected_path = os.path.join(self._temp_dir.name, "rejected.csv")
+        run_id = self.run_db(run_pipeline, rejected_path=rejected_path)
         self.login_as(self.coordinator)
         body = self.client.get("/api/pipeline/last-run").get_json()
         self.assertEqual(body["run_id"], run_id)
