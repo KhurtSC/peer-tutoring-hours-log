@@ -262,6 +262,10 @@ def request_matches(request_id):
     tutoring_request = _get_or_404(db.get_request, request_id, "Request")
     if not current_user().can_view_request(tutoring_request):
         raise PermissionDeniedError("You can only see matches for your own requests.")
+    if holidays.is_holiday(tutoring_request["date"]):
+        # No session can be booked on a holiday, so listing tutors would only
+        # lead to a booking that fails with 400.
+        return jsonify([])
     active_sessions = [s for s in db.get_sessions() if s["status"] != "cancelled"]
     return jsonify(find_matches(tutoring_request, db.get_availability(), active_sessions))
 

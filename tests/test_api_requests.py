@@ -125,6 +125,14 @@ class MatchesApiTests(ApiTestCase):
         self.login_as(self.tutee)
         self.assertEqual(self.client.get(f"/api/requests/{self.request_id}/matches").get_json(), [])
 
+    def test_holiday_has_no_matches(self):
+        self.mock_is_holiday.return_value = True
+        self.login_as(self.tutee)
+        response = self.client.get(f"/api/requests/{self.request_id}/matches")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.get_json(), [])
+        self.mock_is_holiday.assert_called_with("2027-02-02")
+
     def test_other_tutee_is_forbidden(self):
         self.login_as(self.other_tutee)
         self.assert_error(self.client.get(f"/api/requests/{self.request_id}/matches"), 403)
