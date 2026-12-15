@@ -148,7 +148,7 @@
   <div class="layer" style="--layer-color: var(--hosting)">
     <div class="layer-name">Hosting<small>free tier</small></div>
     <div class="cards">
-      <div class="card"><strong>Render web service</strong><span class="note"><code>gunicorn app:app</code>, Python 3.13. Sleeps when idle; disk is wiped on restart</span><span class="badge planned">Planned</span></div>
+      <div class="card"><strong>Render web service</strong><span class="note"><code>gunicorn app:app</code>, Python 3.13, at peer-tutoring-hours-log.onrender.com. Sleeps when idle; disk is wiped on restart</span><span class="badge live">Live</span></div>
       <div class="card"><strong>GitHub repository</strong><span class="note">Source code, feature branches, reviewed pull requests</span><span class="badge live">Live</span></div>
     </div>
   </div>
@@ -159,7 +159,7 @@
     <div class="cards">
       <div class="card"><strong>Login, dashboards and forms</strong><span class="note">Profiles, availability, requests, sessions, users (<code>pages.py</code>)</span><span class="badge planned">Planned</span></div>
       <div class="card"><strong>Hours report and certificate list</strong><span class="note">Matplotlib chart and CSV export</span><span class="badge planned">Planned</span></div>
-      <div class="card"><strong>Pipeline page</strong><span class="note">Each stage's status, counts and run time for the last run</span><span class="badge planned">Planned</span></div>
+      <div class="card"><strong>Pipeline page</strong><span class="note"><code>/pipeline</code>: diagram, each stage's status, counts and run time for the last run, rejected rows with reasons, CSV upload</span><span class="badge live">Live</span></div>
       <div class="card"><strong>Architecture page</strong><span class="note">This page, <code>/architecture</code></span><span class="badge live">Live</span></div>
       <div class="card"><strong>Compare page</strong><span class="note">AI slop version vs final version</span><span class="badge planned">Planned</span></div>
     </div>
@@ -173,9 +173,9 @@
       <div class="card"><strong>Login and roles</strong><span class="note"><code>auth.py</code>: username login, strong hashed passwords, lockout after 5 failed logins, 401/403 checks, ownership</span><span class="badge live">Live</span></div>
       <div class="card"><strong>Domain classes and errors</strong><span class="note"><code>models/</code>: User, Coordinator, Tutor, Tutee, Session; custom exceptions</span><span class="badge live">Live</span></div>
       <div class="card"><strong>Booking rules</strong><span class="note">No overlap for tutor or tutee (back-to-back allowed), no holidays</span><span class="badge live">Live</span></div>
-      <div class="card"><strong>Request and availability validation</strong><span class="note"><code>pipeline/validate.py</code>: basic checks for now</span><span class="badge sim">Simulated</span></div>
-      <div class="card"><strong>Matching</strong><span class="note"><code>find_matches</code>: subject, weekday and time window for now</span><span class="badge sim">Simulated</span></div>
-      <div class="card"><strong>Processing pipeline</strong><span class="note"><code>python -m pipeline.run</code>: writes a sample run log for now</span><span class="badge sim">Simulated</span></div>
+      <div class="card"><strong>Request and availability validation</strong><span class="note"><code>pipeline/validate.py</code>: fields, tutee email and holidays, with a reason for every rejected row</span><span class="badge live">Live</span></div>
+      <div class="card"><strong>Matching</strong><span class="note"><code>services/matching.py</code>: subject and free time (touching slots joined), no clash for tutor or tutee</span><span class="badge live">Live</span></div>
+      <div class="card"><strong>Processing pipeline</strong><span class="note"><code>python -m pipeline.run</code>: six stage classes, each logged to <code>pipeline_runs</code></span><span class="badge live">Live</span></div>
       <div class="card"><strong>Holiday check</strong><span class="note"><code>services/holidays.py</code>: fixed list of PH holidays for now</span><span class="badge sim">Simulated</span></div>
     </div>
   </div>
@@ -187,7 +187,7 @@
       <div class="card"><strong>SQLite database</strong><span class="note">users, availability, requests, sessions, pipeline_runs</span><span class="badge live">Live</span></div>
       <div class="card"><strong>Sample data</strong><span class="note"><code>python -m scripts.seed</code>: 20 users per role, 20+ rows per table; runs automatically when the database is empty</span><span class="badge live">Live</span></div>
       <div class="card"><strong>Raw CSV input</strong><span class="note"><code>data/raw/requests.csv</code>: 22 valid rows and 5 bad ones</span><span class="badge live">Live</span></div>
-      <div class="card"><strong>Processed output</strong><span class="note"><code>data/processed/</code>: cleaned rows and rejection reasons</span><span class="badge planned">Planned</span></div>
+      <div class="card"><strong>Processed output</strong><span class="note"><code>data/processed/rejected.csv</code>: rejected rows and reasons of the last run</span><span class="badge live">Live</span></div>
     </div>
   </div>
   <p class="link">Backend only: HTTPS GET with a timeout, cached results and a friendly message on failure</p>
@@ -222,7 +222,7 @@
     <li><strong>Flask → SQLite:</strong> <code>services/db.py</code>, parameterized SQL, foreign keys switched on</li>
     <li><strong>Pipeline → <code>data/raw/</code>:</strong> reads CSV rows; writes one <code>pipeline_runs</code> row per stage</li>
     <li><strong>Backend → Nager.Date:</strong> HTTPS GET for Philippine holidays (planned; fixed list for now)</li>
-    <li><strong>GitHub → Render:</strong> each push to <code>main</code> triggers a new build and deploy (planned)</li>
+    <li><strong>GitHub → Render:</strong> each push to <code>main</code> triggers a new build and deploy</li>
   </ul>
 </section>
 
@@ -232,23 +232,23 @@
     <li><strong>1. Feature branch</strong><span class="note">Each member commits from their own account</span><span class="badge live">Live</span></li>
     <li><strong>2. Pull request</strong><span class="note">Reviewed by another member; tests must pass</span><span class="badge live">Live</span></li>
     <li><strong>3. Merge to main</strong><span class="note">GitHub</span><span class="badge live">Live</span></li>
-    <li><strong>4. Render build</strong><span class="note"><code>pip install -r requirements.txt</code></span><span class="badge planned">Planned</span></li>
-    <li><strong>5. Start</strong><span class="note"><code>gunicorn app:app</code>; creates tables and loads sample data if empty</span><span class="badge planned">Planned</span></li>
-    <li><strong>6. Live URL</strong><span class="note">Open a few minutes early: the free host sleeps</span><span class="badge planned">Planned</span></li>
+    <li><strong>4. Render build</strong><span class="note"><code>pip install -r requirements.txt</code></span><span class="badge live">Live</span></li>
+    <li><strong>5. Start</strong><span class="note"><code>gunicorn app:app</code>; creates tables and loads sample data if empty</span><span class="badge live">Live</span></li>
+    <li><strong>6. Live URL</strong><span class="note">peer-tutoring-hours-log.onrender.com. Open a few minutes early: the free host sleeps</span><span class="badge live">Live</span></li>
   </ol>
 </section>
 
 <section aria-labelledby="processing-title">
   <h2 id="processing-title">Processing pipeline</h2>
-  <p class="summary">Run with <code>python -m pipeline.run</code>. Each stage is its own function or class, and logs
-    records in, records out, errors and run time to <code>pipeline_runs</code>. All stages are <span class="badge sim">Simulated</span> until the real pipeline replaces the stub.</p>
+  <p class="summary">Run with <code>python -m pipeline.run</code>. Each stage is a class in <code>pipeline/stages.py</code>, and logs
+    records in, records out, errors and run time to <code>pipeline_runs</code>. All stages are <span class="badge live">Live</span>.</p>
   <ol class="steps" style="--layer-color: var(--backend)">
-    <li><strong>1. Acquire</strong><span class="note">Read rows from the form or <code>data/raw/requests.csv</code></span></li>
-    <li><strong>2. Validate</strong><span class="note">Reject bad rows with a reason (custom <code>ValidationError</code>)</span></li>
-    <li><strong>3. Clean</strong><span class="note">Trim text, fix letter case, pad times to HH:MM</span></li>
-    <li><strong>4. Process</strong><span class="note">Match subject and schedule, skip clashes and Nager.Date holidays, total hours</span></li>
-    <li><strong>5. Store</strong><span class="note">Save to SQLite</span></li>
-    <li><strong>6. Serve</strong><span class="note">API and Pipeline page show the results</span></li>
+    <li><strong>1. Acquire</strong><span class="note">Read <code>data/raw/requests.csv</code> or a CSV uploaded on the Pipeline page; check the columns</span></li>
+    <li><strong>2. Validate</strong><span class="note">Check fields, turn the tutee email into an id, refuse Nager.Date holidays; reject bad rows with a reason (custom <code>ValidationError</code>)</span></li>
+    <li><strong>3. Clean</strong><span class="note">Drop requests that repeat an earlier row or one already saved (a set of keys)</span></li>
+    <li><strong>4. Process</strong><span class="note">Match subject and free time, skip tutor and tutee clashes: <em>pending</em> if a tutor fits, <em>unmatched</em> if none</span></li>
+    <li><strong>5. Store</strong><span class="note">Save the requests to SQLite</span></li>
+    <li><strong>6. Serve</strong><span class="note">Write <code>rejected.csv</code>; the API and Pipeline page show the results</span></li>
   </ol>
 </section>
 
@@ -270,12 +270,12 @@
     <div class="flow">
       <h3>Flow 2: CSV import to the Pipeline page</h3>
       <ol>
-        <li>A CSV of requests is placed in <code>data/raw/</code>.</li>
-        <li><code>python -m pipeline.run</code> starts a run with a new <code>run_id</code>.</li>
-        <li>Acquire reads every row; Validate and Clean reject bad rows, each with a reason.</li>
+        <li>A CSV of requests is placed in <code>data/raw/</code>, or a coordinator uploads one on the Pipeline page.</li>
+        <li><code>python -m pipeline.run</code> (or the page's Run button) starts a run with a new <code>run_id</code>.</li>
+        <li>Acquire reads every row; Validate and Clean reject bad rows and duplicates, each with a reason.</li>
         <li>Process matches the valid requests to free tutors.</li>
-        <li>Store saves the requests and writes one log row per stage.</li>
-        <li>Coordinator opens the Pipeline page, which reads <code>GET /api/pipeline/last-run</code>.</li>
+        <li>Store saves the requests; Serve writes <code>rejected.csv</code>. Every stage writes one log row.</li>
+        <li>Coordinator opens the Pipeline page (<code>/pipeline</code>): the last run per stage and every rejected row with its reason. The same log is at <code>GET /api/pipeline/last-run</code>.</li>
       </ol>
     </div>
   </div>

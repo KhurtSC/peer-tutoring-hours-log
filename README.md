@@ -6,7 +6,10 @@ Matches students who need help with peer tutors by subject and schedule, logs
 tutoring sessions, and reports each tutor's service hours. CS-06 case study,
 ELEC4-B, SY 2026-2027, 1st semester.
 
-**Live URL:** _not deployed yet (Member 2 adds it after the first deploy)_
+**Live URL:** https://peer-tutoring-hours-log.onrender.com/
+
+> The free host sleeps when nobody uses it, so the first visit can take about a minute.
+> The login page is not built yet (Member 3); until then, log in through the API (section 8).
 
 ## 2. Problem, objectives and users
 
@@ -216,6 +219,18 @@ All endpoints are under `/api`, take and return JSON, and use a login cookie set
 
 Tried in a REST client: import the requests above into Postman (or use the VS Code REST Client) against `http://127.0.0.1:5000`. Log in first so the cookie is stored.
 
+With `curl` on the live site:
+
+```bash
+# Log in and save the login cookie
+curl -c cookies.txt -H "Content-Type: application/json" \
+     -d '{"username": "coordinator1", "password": "PeerTutoring#2026"}' \
+     https://peer-tutoring-hours-log.onrender.com/api/login
+
+# Use the cookie on a protected endpoint
+curl -b cookies.txt https://peer-tutoring-hours-log.onrender.com/api/users
+```
+
 The Pipeline page (`/pipeline`, coordinator) is a browser page, not part of
 the JSON API: `GET` shows the last run, `POST` runs the pipeline (optionally
 with an uploaded CSV).
@@ -350,7 +365,7 @@ lockout; the seed script; and the Pipeline page.
 - The disk is **not permanent**. The SQLite file is wiped on every restart or deploy, and the app then reloads the sample data. Anything added during a demo disappears after a restart. That is fine for this project, but a real system would need a persistent disk or a hosted database.
 - A limited number of free instance hours per month, and one small instance, which is why only one gunicorn worker runs.
 
-Live URL: _add here after the first deploy_ (also in the repository About box and the sign-up sheet).
+**Live URL:** https://peer-tutoring-hours-log.onrender.com/ (also add it to the repository About box and the Remarks column of the sign-up sheet).
 
 ## 15. AI slop vs. engineered comparison
 
