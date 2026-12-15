@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Pipeline · Peer Tutoring</title>
+  <style>
+    body { font-family: system-ui, sans-serif; line-height: 1.5; margin: 0 auto; max-width: 60rem; padding: 1rem; }
+    .table-wrap { overflow-x: auto; }
+    table { border-collapse: collapse; width: 100%; }
+    th, td { border-bottom: 1px solid GrayText; padding: .4rem .6rem; text-align: left; }
+    td.number { text-align: right; font-variant-numeric: tabular-nums; }
+    td code { white-space: nowrap; }
+    .done { color: light-dark(#1b5e20, #81c784); }
+    .failed, .error { color: light-dark(#b71c1c, #ef9a9a); font-weight: 600; }
+    .diagram { overflow-x: auto; }
+    .diagram svg { min-width: 44rem; }  /* readable on phones: scroll sideways */
+    form { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Processing pipeline</h1>
+    <p><a href="{{ url_for('pages.index') }}">Home</a></p>
+
+    <pre class="mermaid diagram">{{ diagram }}</pre>
+
+    <h2>Run the pipeline</h2>
+    <form method="post" enctype="multipart/form-data">
+      <label for="csv_file">CSV file (optional)</label>
+      <input id="csv_file" name="csv_file" type="file" accept=".csv,text/csv">
+      <button type="submit">Run pipeline</button>
+    </form>
+    <p>Without a file it reads <code>data/raw/requests.csv</code>. Columns:
+      <code>tutee_email, subject, date, start_time, end_time</code>.</p>
+    {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+
+    <h2>Last run</h2>
+    {% if not stages %}
+      <p>The pipeline has not run yet.</p>
+    {% else %}
+      <p>Run <code>{{ run_id }}</code>, {{ stages[0].ran_at | replace('T', ' ') }}</p>
+      {% if failed %}
+        <p class="error" role="alert">The run stopped at the {{ failed }} stage. If you uploaded a file,
+          check that it is a CSV with the columns listed above.</p>
+      {% endif %}
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Stage</th><th>Status</th><th>In</th><th>Out</th><th>Rejected</th><th>Time (ms)</th></tr>
+          </thead>
+          <tbody>
+            {% for stage in stages %}
+              <tr>
+                <td>{{ stage.stage | capitalize }}</td>
+                <td class="{{ stage.status }}">{{ stage.status }}</td>
+                <td class="number">{{ stage.records_in }}</td>
+                <td class="number">{{ stage.records_out }}</td>
+                <td class="number">{{ stage.errors }}</td>
+                <td class="number">{{ stage.duration_ms }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+
+      <h2>Rejected rows</h2>
+      {% if rejections %}
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Line</th><th>Stage</th><th>Row</th><th>Reason</th></tr></thead>
+            <tbody>
+              {% for rejection in rejections %}
+                <tr>
+                  <td class="number">{{ rejection.line }}</td>
+                  <td>{{ rejection.stage }}</td>
+                  <td><code>{{ rejection.row }}</code></td>
+                  <td>{{ rejection.reason }}</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        <p>No rows were rejected in this run.</p>
+      {% endif %}
+    {% endif %}
+  </main>
+
+  <script type="module">
+    import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs";
+    const dark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+    mermaid.initialize({ startOnLoad: true, theme: dark ? "dark" : "default" });
+  </script>
+</body>
+</html>
