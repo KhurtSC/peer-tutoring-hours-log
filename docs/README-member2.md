@@ -1,0 +1,196 @@
+# README parts from Member 2 (Backend, Data and Deployment)
+
+Member 1: copy each section below into the main README under the same number.
+
+---
+
+## 8. REST API
+
+All endpoints are under `/api`, take and return JSON, and use a login cookie set by `POST /api/login`.
+
+**Status codes:** 200 OK (read or update), 201 Created, 204 No Content (deleted), 400 invalid input or holiday, 401 not logged in or wrong password, 403 role or owner not allowed, 404 not found, 405 wrong method, 409 conflict (email taken, request already matched, double-booking), 500 server bug.
+
+**Error format (every error):** `{"error": "message"}`
+
+**Validation:** every POST and PUT is validated. Requests and availability use `validate_request` / `validate_availability` from `pipeline/validate.py`. Users and sessions use `services/validation.py`. A PUT may send only the fields that change; the rest keep their current values, and the merged record is validated as a whole.
+
+| Method | Path | Description | Request body | Sample response | Role |
+| --- | --- | --- | --- | --- | --- |
+| POST | `/api/login` | Log in | `{"email": "tutor1@example.com", "password": "tutoring123"}` | 200 `{"user": {"id": 21, "full_name": "...", "email": "...", "role": "tutor"}, "dashboard": "Tutor Dashboard"}` | Everyone |
+| POST | `/api/logout` | Log out | none | 200 `{"message": "Logged out."}` | Everyone |
+| GET | `/api/users?role=tutor` | List users (role filter optional) | none | 200 `[{"id": 21, "full_name": "...", "email": "...", "role": "tutor"}]` | Coordinator |
+| POST | `/api/users` | Create a user | `{"full_name": "Nina Garcia", "email": "nina@example.com", "password": "atleast8", "role": "tutee"}` | 201 the new user (no password) | Coordinator |
+| GET | `/api/users/<id>` | One user | none | 200 user | Coordinator |
+| PUT | `/api/users/<id>` | Edit name, email or password (role cannot change) | `{"full_name": "Nina G. Garcia"}` | 200 user | Coordinator |
+| DELETE | `/api/users/<id>` | Delete a user and their records (not yourself) | none | 204 | Coordinator |
+| GET | `/api/availability?tutor_id=21` | List free times | none | 200 `[{"id": 1, "tutor_id": 21, "subject": "Physics", "day": "tue", "start_time": "13:00", "end_time": "17:00"}]` | Any logged-in user |
+| POST | `/api/availability` | Add a free time for yourself | `{"subject": "Math", "day": "wed", "start_time": "08:00", "end_time": "12:00"}` | 201 the new slot | Tutor |
+| GET | `/api/availability/<id>` | One free time | none | 200 slot | Any logged-in user |
+| PUT | `/api/availability/<id>` | Edit your free time | `{"end_time": "18:00"}` | 200 slot | Tutor (own) |
+| DELETE | `/api/availability/<id>` | Delete your free time | none | 204 | Tutor (own) |
+| GET | `/api/requests?status=pending` | List requests: tutees see their own, tutors see pending ones, coordinators see all | none | 200 `[{"id": 25, "tutee_id": 44, "subject": "Programming", "date": "2027-01-28", "start_time": "09:00", "end_time": "10:30", "status": "pending"}]` | Logged in |
+| POST | `/api/requests` | Ask for tutoring (always starts as pending) | `{"subject": "Math", "date": "2027-02-02", "start_time": "14:00", "end_time": "15:00"}` | 201 the new request | Tutee |
+| GET | `/api/requests/<id>` | One request | none | 200 request | Owner tutee, tutor (if pending), coordinator |
+| PUT | `/api/requests/<id>` | Edit or cancel your request (status may only be `pending` or `cancelled`) | `{"status": "cancelled"}` | 200 request | Tutee (own) |
+| DELETE | `/api/requests/<id>` | Delete your request | none | 204 | Tutee (own) |
+| GET | `/api/requests/<id>/matches` | Tutors who fit the subject and schedule | none | 200 `[{"tutor_id": 21, "date": "2027-02-02", "start_time": "14:00", "end_time": "15:00"}]` | Tutee (own), coordinator |
+| GET | `/api/sessions?status=completed` | List sessions (each role sees only what it may) | none | 200 `[{"id": 1, "request_id": 1, "tutor_id": 21, "tutee_id": 41, "date": "2026-11-10", "start_time": "13:00", "end_time": "14:00", "status": "completed", "duration_hours": 1.0}]` | Logged in |
+| POST | `/api/sessions` | Book a session, from a request or directly | `{"request_id": 25}` or `{"tutee_id": 41, "date": "2027-02-02", "start_time": "14:00", "end_time": "15:00"}` | 201 the new session; 409 on a clash; 400 on a holiday | Tutor |
+| GET | `/api/sessions/<id>` | One session | none | 200 session | Own tutor, own tutee, coordinator |
+| PUT | `/api/sessions/<id>` | Move, complete or cancel your session | `{"status": "completed"}` | 200 session | Tutor (own) |
+| DELETE | `/api/sessions/<id>` | Delete your session | none | 204 | Tutor (own) |
+| GET | `/api/pipeline/last-run` | Every stage of the latest pipeline run | none | 200 `{"run_id": "seed-sample", "stages": [{"stage": "acquire", "status": "done", "records_in": 27, "records_out": 27, "errors": 0, "duration_ms": 1.0, "ran_at": "..."}]}` | Coordinator |
+
+**Booking rules (`POST`/`PUT /api/sessions`):**
+- The tutor is always the logged-in tutor. The tutee must be a real tutee.
+- No overlap with another non-cancelled session of the same tutor **or** the same tutee (409). Back-to-back is fine: 13:00–14:00 then 14:00–15:00.
+- No Philippine holidays (400), checked with `services.holidays.is_holiday`.
+- Booking from a request sets the request to `matched`. Booking an already matched request returns 409.
+- Cancelling or deleting a session puts its request back to `pending`. A cancelled session cannot be reopened; book a new one instead.
+
+Tried in a REST client: import the requests above into Postman (or use the VS Code REST Client) against `http://127.0.0.1:5000`. Log in first so the cookie is stored.
+
+---
+
+## 10. Installation and run
+
+Needs Python 3.11 or newer (the project uses 3.13) and Git.
+
+```bash
+git clone <repository URL>
+cd peer-tutoring-hours-log
+
+# 1. Virtual environment
+python -m venv .venv
+.venv\Scripts\activate          # Windows
+source .venv/bin/activate       # macOS / Linux
+
+# 2. Install the exact versions and check them
+pip install -r requirements.txt
+pip list
+
+# 3. Settings: copy the example and fill in SECRET_KEY
+copy .env.example .env          # Windows  (macOS / Linux: cp .env.example .env)
+python -c "import secrets; print(secrets.token_hex(32))"   # paste the result after SECRET_KEY=
+
+# 4. Sample data (optional: the app also does this by itself when the database is empty)
+python -m scripts.seed
+
+# 5. Tests
+python -m unittest discover -s tests -v
+
+# 6. Run the server, then open http://127.0.0.1:5000
+flask run
+```
+
+Other commands: `python -m pipeline.run` runs the processing pipeline.
+`requirements.txt` was made with `pip freeze`.
+
+---
+
+## 11. Environment variables
+
+Kept in `.env`, which is never committed. `.env.example` lists them with blank values.
+
+| Name | Required | Purpose | Default when blank |
+| --- | --- | --- | --- |
+| `SECRET_KEY` | Yes in production | Signs the login cookie | A random key on each start (logins are lost on restart) |
+| `DATABASE_PATH` | No | Where the SQLite file is | `data/tutoring.db` |
+| `FLASK_DEBUG` | No | `1` turns on debug mode locally. Never on in production | Off |
+| `AUTO_SEED` | No | `0` stops sample data from loading into an empty database | On |
+
+On Render, `SECRET_KEY` is generated by Render (see `render.yaml`), so no secret is ever written into the repository.
+
+---
+
+## 12. Database, sample data and test logins
+
+**Database:** SQLite, one file (`data/tutoring.db`, ignored by Git). Tables are created by `services/schema.sql` when the app starts. Foreign keys are on, and CHECK rules block unknown roles and statuses, as well as end times that are not after start times.
+
+| Table | Fields |
+| --- | --- |
+| `users` | id, full_name, email (unique), password_hash, role |
+| `availability` | id, tutor_id, subject, day, start_time, end_time |
+| `requests` | id, tutee_id, subject, date, start_time, end_time, status |
+| `sessions` | id, request_id, tutor_id, tutee_id, date, start_time, end_time, status |
+| `pipeline_runs` | id, run_id, stage, status, records_in, records_out, errors, duration_ms, ran_at |
+
+Dates are `YYYY-MM-DD`, times are 24-hour `HH:MM`, days are `mon` to `sun`. Subjects: Math, Physics, Chemistry, Programming, English, Statistics.
+
+**Sample data** (`python -m scripts.seed`; safe to run again, and it runs by itself when the database is empty):
+
+| Table | Rows |
+| --- | --- |
+| users | 60 (20 coordinators, 20 tutors, 20 tutees) |
+| availability | 40 (two slots per tutor) |
+| requests | 30 (matched, pending, unmatched and cancelled) |
+| sessions | 24 (completed in November 2026, scheduled in January 2027, two cancelled), with no double-booking and no holidays |
+| pipeline_runs | 6 (one sample run, `seed-sample`) |
+
+All names are made up and all emails use `example.com`. Passwords are stored only as hashes (`werkzeug.security`).
+
+`data/raw/requests.csv` holds 22 valid request rows and 5 bad ones for the pipeline (columns `tutee_email,subject,date,start_time,end_time`).
+
+**Test logins** (demo-only password, the same for every sample account):
+
+| Role | Email | Password |
+| --- | --- | --- |
+| Coordinator | `coordinator1@example.com` | `tutoring123` |
+| Tutor | `tutor1@example.com` | `tutoring123` |
+| Tutee | `tutee1@example.com` | `tutoring123` |
+
+Any number from 1 to 20 works (for example `tutor7@example.com`).
+
+---
+
+## 14. Deployment and free-tier limits
+
+**Host:** Render free web service, set up from `render.yaml`.
+
+1. On Render: **New → Blueprint**, pick this GitHub repository, and apply. Or create a **Web Service** by hand with these settings:
+   - Build command: `pip install -r requirements.txt`
+   - Start command: `gunicorn app:app`
+   - Environment: `SECRET_KEY` (a long random value), `DATABASE_PATH=data/tutoring.db`, `WEB_CONCURRENCY=1`
+2. Python version comes from `.python-version` (3.13).
+3. Each push to `main` deploys again.
+4. On start the app creates the tables and, if the database is empty, loads the sample data, so the test logins always work.
+
+**Free-tier limits** (check Render's current docs before presenting):
+- The service **sleeps after about 15 minutes** without visitors. The next visit takes roughly a minute to wake it, so open the live URL a few minutes before presenting.
+- The disk is **not permanent**. The SQLite file is wiped on every restart or deploy, and the app then reloads the sample data. Anything added during a demo disappears after a restart. That is fine for this project, but a real system would need a persistent disk or a hosted database.
+- A limited number of free instance hours per month, and one small instance, which is why only one gunicorn worker runs.
+
+Live URL: _add here after the first deploy_ (also in the repository About box and the sign-up sheet).
+
+---
+
+## 7. Course topics map (Member 2's rows)
+
+| Topic | File | Function or place |
+| --- | --- | --- |
+| Variables | `app.py` | `create_app` (`secret_key`, `app`) |
+| Data types | `services/validation.py`; `models/session.py` | `clean_id` (str → int, bool check); `_to_minutes`, `duration_hours` (int, float) |
+| Comments | every file | docstrings and `#` comments explaining why |
+| Input | `api.py` | `_json_body` reads and checks the JSON a user sends |
+| Arithmetic operators | `models/session.py`; `scripts/seed.py` | `_to_minutes` (`*`, `+`), `duration_minutes` (`-`), `duration_hours` (`/`); `_planned_sessions` (`%`, `//`) |
+| Strings | `models/session.py`; `services/validation.py` | `_to_minutes` (`split`); `require_text` (`strip`, `lower`, f-strings) |
+| Numbers | `models/session.py` | `duration_hours`, `to_dict` (`round`) |
+| Selection (`if`/`elif`/`else`) | `scripts/seed.py`; `services/validation.py` | `_planned_sessions`; `validate_user` |
+| `for` loop with `continue` | `api.py`; `services/db.py` | `_check_booking`; `_select` |
+| `while` loop | `scripts/seed.py` | `_seed_users` |
+| `break` | `services/validation.py` | `clean_subject` |
+| Lists | `services/db.py` | `_fetch_all`, `_select` |
+| Tuples | `models/constants.py`; `services/validation.py` | `ROLES`, `DAYS`, field tuples in `db.py`; `clean_time_range` returns a tuple |
+| Dictionaries | `models/user.py`; `api.py`; `scripts/seed.py` | `User.from_row`; `create_session` (dict comprehension); `_seed_users` (tuple keys) |
+| Sets | `models/user.py`; `api.py`; `scripts/seed.py` | `ALLOWED_ACTIONS` (frozenset); `TUTEE_REQUEST_STATUSES`; `CANCELLED_SESSIONS` |
+| Functions and modules | `auth.py`; whole project | `login_required`, `role_required` (decorators); one module per job |
+| Custom exceptions | `models/errors.py`; `app.py` | `AppError` and subclasses; `register_error_handlers` |
+| `try/except/else/finally` | `services/db.py` | `_connect` |
+| File input and output | `services/db.py` | `init_db` reads `schema.sql` |
+| Classes and constructors | `models/user.py`; `models/session.py`; `models/errors.py` | `User.__init__`, `Session.__init__`, `AppError.__init__` (calls `super()`) |
+| Access modifiers | `models/user.py`; `models/session.py` | `_role` (protected), `__password_hash` (private); `_start_minutes` |
+| Inheritance | `models/user.py`; `models/errors.py` | `Coordinator`, `Tutor`, `Tutee` extend `User`; `ScheduleConflictError` extends `ConflictError` |
+| Polymorphism | `models/user.py`; `api.py` | `dashboard_name`, `can_view_request`, `can_view_session` overridden per role and used in `list_requests`, `list_sessions` |
+| Git and GitHub | repository | feature branch `feature/backend-data-deploy`, pull request |
+
+Recursion is in Member 1's matching code.
