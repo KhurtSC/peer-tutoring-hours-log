@@ -14,19 +14,15 @@ called `tutoring_request` here to avoid mixing the two up.
 """
 
 from flask import Blueprint, abort, jsonify, request
-from werkzeug.security import generate_password_hash
-
 from auth import authenticate, current_user, log_in, log_out, login_required, role_required
 from models.constants import REQUEST_STATUSES, ROLES, SESSION_STATUSES
-from models.errors import (
-    ConflictError, NotFoundError, PermissionDeniedError, ScheduleConflictError, ValidationError,
-)
+from models.errors import NotFoundError, PermissionDeniedError, ValidationError
 from models.session import Session
 from models.user import User
 from pipeline.validate import validate_availability, validate_request
-from services import db, holidays
-from services.matching import find_matches, overlaps
-from services.validation import clean_id, validate_session, validate_user
+from services import booking, db, holidays
+from services.matching import find_matches
+from services.validation import clean_id
 
 api = Blueprint("api", __name__, url_prefix="/api")
 
@@ -96,16 +92,6 @@ def logout():
 
 # ---------------------------------------------------------------- users (coordinator)
 
-def _check_unique(cleaned, user_id=None):
-    """409 if another user already has this username or email."""
-    existing = db.get_user_by_username(cleaned["username"])
-    if existing and existing["id"] != user_id:
-        raise ConflictError(f"The username {cleaned['username']} is already taken.")
-    existing = db.get_user_by_email(cleaned["email"])
-    if existing and existing["id"] != user_id:
-        raise ConflictError(f"The email {cleaned['email']} is already registered.")
-
-
 @api.get("/users")
 @role_required("coordinator")
 def list_users():
@@ -118,10 +104,7 @@ def list_users():
 @api.post("/users")
 @role_required("coordinator")
 def create_user():
-    cleaned = validate_user(_json_body(), password_required=True)
-    _check_unique(cleaned)
-    cleaned["password_hash"] = generate_password_hash(cleaned.pop("password"))
-    new_id = db.add_user(cleaned)
+    new_id = booking.create_user(_json_body())
     return jsonify(User.from_row(db.get_user(new_id)).to_dict()), 201
 
 
@@ -135,15 +118,7 @@ def get_user(user_id):
 @role_required("coordinator")
 def update_user(user_id):
     existing = _get_or_404(db.get_user, user_id, "User")
-    merged = {**existing, **_json_body()}
-    cleaned = validate_user(merged, password_required=False)
-    if cleaned["role"] != existing["role"]:
-        # A tutor's availability and sessions would no longer make sense.
-        raise ValidationError("A user's role cannot be changed. Create a new user instead.")
-    _check_unique(cleaned, user_id)
-    if "password" in cleaned:
-        cleaned["password_hash"] = generate_password_hash(cleaned.pop("password"))
-    db.update_user(user_id, cleaned)
+    booking.update_user(existing, _json_body())
     return jsonify(User.from_row(db.get_user(user_id)).to_dict())
 
 
@@ -272,38 +247,6 @@ def request_matches(request_id):
 
 # ---------------------------------------------------------------- sessions
 
-def _check_booking(booking, ignore_session_id=None):
-    """Rules every session booking must pass. Raises on the first problem."""
-    tutee = db.get_user(booking["tutee_id"])
-    if tutee is None or tutee["role"] != "tutee":
-        raise ValidationError("tutee_id must belong to a tutee.")
-    if booking["status"] == "cancelled":
-        return  # A cancelled session takes up no time, so no clash or holiday check.
-
-    if holidays.is_holiday(booking["date"]):
-        raise ValidationError(f"{booking['date']} is a Philippine holiday. Please pick another date.")
-
-    # Course topic: for loop with continue
-    for other in db.get_sessions():
-        if other["id"] == ignore_session_id or other["status"] == "cancelled":
-            continue  # Skip the session being edited, and cancelled ones.
-        same_tutor = other["tutor_id"] == booking["tutor_id"]
-        same_tutee = other["tutee_id"] == booking["tutee_id"]
-        if (same_tutor or same_tutee) and overlaps(booking, other):
-            who = "tutor" if same_tutor else "tutee"
-            raise ScheduleConflictError(
-                f"The {who} already has a session on {other['date']} "
-                f"from {other['start_time']} to {other['end_time']}."
-            )
-
-
-def _reopen_request(session_row):
-    """When a session is cancelled or deleted, its request goes back to
-    'pending' so it can be matched again."""
-    if session_row["request_id"] and db.get_request(session_row["request_id"]):
-        db.update_request_status(session_row["request_id"], "pending")
-
-
 @api.get("/sessions")
 @login_required
 def list_sessions():
@@ -316,30 +259,8 @@ def list_sessions():
 @api.post("/sessions")
 @role_required("tutor")
 def create_session():
-    row = _json_body()
-    tutoring_request = None
-    if row.get("request_id") not in (None, ""):
-        request_id = clean_id(row["request_id"], "request_id")
-        tutoring_request = _get_or_404(db.get_request, request_id, "Request")
-        if tutoring_request["status"] == "matched":
-            raise ConflictError(f"Request {request_id} is already matched.")
-        if tutoring_request["status"] == "cancelled":
-            raise ValidationError(f"Request {request_id} was cancelled.")
-        # Who and when default to the request's values if the body leaves them out.
-        # Course topic: dictionaries (dict comprehension)
-        defaults = {field: tutoring_request[field]
-                    for field in ("tutee_id", "date", "start_time", "end_time")}
-        row = {**defaults, **row, "request_id": request_id}
-
-    cleaned = validate_session(row)
-    if tutoring_request and cleaned["tutee_id"] != tutoring_request["tutee_id"]:
-        raise ValidationError("tutee_id must match the tutee who made the request.")
-    cleaned["tutor_id"] = current_user().id
-    _check_booking(cleaned)
-
-    new_id = db.add_session(cleaned)
-    if tutoring_request and cleaned["status"] != "cancelled":
-        db.update_request_status(tutoring_request["id"], "matched")
+    # The booking rules live in services/booking.py, shared with the pages.
+    new_id = booking.book_session(_json_body(), current_user().id)
     return jsonify(_session_json(db.get_session(new_id))), 201
 
 
@@ -357,19 +278,7 @@ def get_session(session_id):
 def update_session(session_id):
     existing = _get_or_404(db.get_session, session_id, "Session")
     _require_owner(existing["tutor_id"])
-    # Who and which request stay fixed; to change them, delete and book again.
-    merged = {**existing, **_json_body(),
-              "request_id": existing["request_id"], "tutee_id": existing["tutee_id"]}
-    cleaned = validate_session(merged)
-    if existing["status"] == "cancelled" and cleaned["status"] != "cancelled":
-        # Its request may already be booked with another tutor.
-        raise ValidationError("A cancelled session cannot be reopened. Book a new one instead.")
-    cleaned["tutor_id"] = existing["tutor_id"]
-    _check_booking(cleaned, ignore_session_id=session_id)
-
-    db.update_session(session_id, cleaned)
-    if cleaned["status"] == "cancelled" and existing["status"] != "cancelled":
-        _reopen_request(existing)
+    booking.change_session(existing, _json_body())
     return jsonify(_session_json(db.get_session(session_id)))
 
 
@@ -378,9 +287,7 @@ def update_session(session_id):
 def delete_session(session_id):
     existing = _get_or_404(db.get_session, session_id, "Session")
     _require_owner(existing["tutor_id"])
-    db.delete_session(session_id)
-    if existing["status"] != "cancelled":
-        _reopen_request(existing)
+    booking.remove_session(existing)
     return "", 204
 
 
