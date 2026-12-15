@@ -28,7 +28,7 @@ from models.session import Session
 from models.user import User
 from pipeline.run import REJECTED_PATH, run_pipeline
 from pipeline.validate import validate_availability, validate_request
-from services import booking, db, holidays, reports
+from services import booking, calendar, db, holidays, reports
 from services.matching import find_matches
 
 pages = Blueprint("pages", __name__)
@@ -409,10 +409,41 @@ def sessions_page():
     status = request.args.get("status")
     if status not in SESSION_STATUSES:
         status = None
-    rows = [Session.from_row(row).to_dict() for row in db.get_sessions(status=status)
-            if user.can_view_session(row)]
+    names = _names()
+    subjects = _request_subjects()
+    rows = []
+    for row in db.get_sessions(status=status):
+        if not user.can_view_session(row):
+            continue
+        session_dict = Session.from_row(row).to_dict()
+        if row["status"] == "scheduled":  # Only upcoming sessions belong in a calendar.
+            session_dict["google_calendar_url"] = calendar.google_calendar_url(
+                row, names.get(row["tutor_id"], "?"), names.get(row["tutee_id"], "?"),
+                subjects.get(row["request_id"]))
+        rows.append(session_dict)
     rows.sort(key=lambda row: (row["date"], row["start_time"]), reverse=True)
-    return render_template("sessions.html", sessions=rows, status=status, names=_names())
+    return render_template("sessions.html", sessions=rows, status=status, names=names)
+
+
+def _request_subjects():
+    """{request id: subject}, so a calendar event can say what the session is about."""
+    return {row["id"]: row["subject"] for row in db.get_requests()}
+
+
+@pages.route("/sessions/<int:session_id>/calendar.ics")
+@page_role_required()
+def session_ics(session_id):
+    """The session as a calendar file for Outlook, Apple Calendar or Google Calendar."""
+    row = _get_or_404(db.get_session, session_id)
+    if not current_user().can_view_session(row):
+        return _not_allowed("You can only add your own sessions to a calendar.")
+    if row["status"] != "scheduled":
+        abort(404)  # Only upcoming sessions belong in a calendar.
+    names = _names()
+    text = calendar.ics_text(row, names.get(row["tutor_id"], "?"), names.get(row["tutee_id"], "?"),
+                             _request_subjects().get(row["request_id"]))
+    return Response(text, mimetype="text/calendar",
+                    headers={"Content-Disposition": f"attachment; filename=session-{session_id}.ics"})
 
 
 @pages.route("/sessions/new", methods=["GET", "POST"])

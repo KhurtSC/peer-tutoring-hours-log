@@ -269,6 +269,9 @@ tbody tr:hover { background: color-mix(in srgb, var(--surface-2) 55%, transparen
 td.num { text-align: right; font-variant-numeric: tabular-nums; }
 .actions { display: flex; flex-wrap: wrap; gap: 0.45rem; }
 .actions form { margin: 0; }
+/* In a table, the actions cell stays a real cell so the row lines run straight across. */
+td.actions { display: table-cell; }
+td.actions > * { display: inline-flex; margin: 0.2rem 0.35rem 0.2rem 0; vertical-align: middle; }
 
 /* Status labels with a dot */
 .badge {

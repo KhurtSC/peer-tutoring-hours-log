@@ -21,7 +21,7 @@
         {% if me.role != 'tutor' %}<th>Tutor</th>{% endif %}
         {% if me.role != 'tutee' %}<th>Tutee</th>{% endif %}
         <th>Status</th>
-        {% if me.role == 'tutor' %}<th>Actions</th>{% endif %}
+        <th>Actions</th>
       </tr>
     </thead>
     <tbody>
@@ -33,8 +33,14 @@
           {% if me.role != 'tutor' %}<td>{{ names.get(s.tutor_id, '?') }}</td>{% endif %}
           {% if me.role != 'tutee' %}<td>{{ names.get(s.tutee_id, '?') }}</td>{% endif %}
           <td><span class="badge {{ s.status }}">{{ s.status }}</span></td>
-          {% if me.role == 'tutor' %}
-            <td class="actions">
+          <td class="actions">
+            {% if s.google_calendar_url %}
+              <a class="button small secondary" href="{{ s.google_calendar_url }}" target="_blank" rel="noopener"
+                 title="Opens Google Calendar with this session filled in">Add to Google Calendar</a>
+              <a class="button small secondary" href="{{ url_for('pages.session_ics', session_id=s.id) }}"
+                 title="Calendar file for Outlook, Apple Calendar or Google Calendar">.ics</a>
+            {% endif %}
+            {% if me.role == 'tutor' %}
               {% if s.status == 'scheduled' %}
                 <form method="post" action="{{ url_for('pages.session_status', session_id=s.id, action='complete') }}">
                   <button class="small" type="submit">Complete</button>
@@ -50,8 +56,8 @@
                     data-confirm="Delete this session?" data-detail="{{ s.date }}, {{ s.start_time }}–{{ s.end_time }}. Its hours no longer count.">
                 <button class="danger small" type="submit">Delete</button>
               </form>
-            </td>
-          {% endif %}
+            {% endif %}
+          </td>
         </tr>
       {% else %}
         <tr><td colspan="7">No sessions.</td></tr>
