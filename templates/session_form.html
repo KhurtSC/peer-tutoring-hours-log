@@ -5,14 +5,14 @@
 {% if holiday_error %}<p class="msg warning" role="status">{{ holiday_error }}</p>{% endif %}
 
 <section class="card">
-  <form class="stack" method="post">
+  <form class="stack" method="post" data-slot-picker>
     {% if session_id %}
       <p class="full">Tutee: <strong>{{ names.get(form.tutee_id, '?') }}</strong></p>
     {% else %}
       <div class="full">
-        <label for="request_id">From a request <span class="hint">The tutee, date and times are taken from the request unless you fill them in below.</span></label>
+        <label for="request_id">From a request <span class="hint">Pick one here or click an open request on the calendar. Its tutee and time are filled in for you.</span></label>
         <select id="request_id" name="request_id">
-          <option value="">No request: enter the details below</option>
+          <option value="">No request: pick the tutee and time below</option>
           {% for req in open_requests %}
             <option value="{{ req.id }}" {% if form.request_id|string == req.id|string %}selected{% endif %}>
               {{ req.date }} {{ req.start_time }}–{{ req.end_time }} · {{ req.subject }} · {{ names.get(req.tutee_id, '?') }}
@@ -30,20 +30,20 @@
         </select>
       </div>
     {% endif %}
-    <div>
+    <div class="typed">
       <label for="date">Date</label>
       <input id="date" name="date" type="date" value="{{ form.date or '' }}">
     </div>
-    <div>
+    <div class="typed">
       <label for="start_time">From</label>
       <input id="start_time" name="start_time" type="time" value="{{ form.start_time or '' }}">
     </div>
-    <div>
+    <div class="typed">
       <label for="end_time">To</label>
       <input id="end_time" name="end_time" type="time" value="{{ form.end_time or '' }}">
     </div>
     {% if session_id %}
-      <div>
+      <div class="narrow">
         <label for="status">Status</label>
         <select id="status" name="status">
           {% for s in SESSION_STATUSES %}<option {% if form.status == s %}selected{% endif %}>{{ s }}</option>{% endfor %}
@@ -54,4 +54,8 @@
   </form>
 </section>
 <p><a href="{{ url_for('pages.sessions_page') }}">Back to sessions</a></p>
+{% if picker %}
+<script type="application/json" id="picker-data">{{ picker|tojson }}</script>
+<script src="{{ url_for('static', filename='slot_picker.js') }}" defer></script>
+{% endif %}
 {% endblock %}

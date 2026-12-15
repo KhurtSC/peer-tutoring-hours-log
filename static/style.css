@@ -364,7 +364,7 @@ dialog.confirm::backdrop { background: rgb(8 14 28 / 0.45); -webkit-backdrop-fil
 /* ---------------------------------------------------------------- request calendar (slot_picker.js)
    A week view in the style of Google Calendar. Without JavaScript the typed boxes stay. */
 form.stack.picker-on { grid-template-columns: minmax(0, 1fr); }
-form.stack.picker-on > div:first-child { max-width: 18rem; }
+form.stack.picker-on > .narrow { max-width: 18rem; }
 form.stack.picker-on .typed { display: none; }
 .picker { --slot: 1.5rem; --slot-px: 24; --gutter: 3.5rem; margin-bottom: 1.05rem; }
 .picker-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-bottom: 0.6rem; }
@@ -464,3 +464,14 @@ form.stack.picker-on .typed { display: none; }
   form.stack .picker button { width: auto; }
   .pk-tools button { flex: 1; }
 }
+
+/* Booking form: the tutor's sessions, open requests (click one to pick it) and the tutee's other sessions. */
+.picker-legend .session i { background: var(--surface-2); border-left: 3px solid var(--ink-2); }
+.picker-legend .open i { background: var(--surface); border: 1px dashed var(--amber); }
+.pk-event.session { color: var(--ink); background: var(--surface-2); border-left: 3px solid var(--ink-2); }
+.pk-event.open { color: var(--ink); background: color-mix(in srgb, var(--amber-soft) 70%, var(--surface));
+  border: 1px dashed var(--amber); pointer-events: auto; cursor: pointer; }
+.pk-event.open:hover { background: var(--amber-soft); }
+.pk-event.open.chosen { border-style: solid; box-shadow: 0 0 0 2px var(--amber); }
+.pk-event.tutee { color: var(--red); background: repeating-linear-gradient(135deg, var(--red-soft) 0 5px, var(--surface) 5px 9px);
+  border-left: 3px solid var(--red); }

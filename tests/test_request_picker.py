@@ -20,7 +20,7 @@ class PickerPageTests(GoogleTestCase):
         self.login_as(self.tutee)
         html = self.client.get("/requests").get_data(as_text=True)
         self.assertIn("slot_picker.js", html)
-        self.assertIn('data-request-form', html)
+        self.assertIn('data-slot-picker', html)
         data = picker_data(html)
         self.assertRegex(data["today"], r"^\d{4}-\d{2}-\d{2}$")
         self.assertFalse(data["google_connected"])
@@ -39,9 +39,10 @@ class PickerPageTests(GoogleTestCase):
         self.make_request(other_tutee)
         self.login_as(self.tutee)
         data = picker_data(self.client.get("/requests").get_data(as_text=True))
-        self.assertEqual(len(data["requests"]), 1)
+        self.assertEqual(len(data["events"]), 1)
+        self.assertEqual(data["mode"], "request")
         data = picker_data(self.client.get(f"/requests/{mine}/edit").get_data(as_text=True))
-        self.assertEqual(data["requests"], [])
+        self.assertEqual(data["events"], [])
 
     def test_tutors_free_times_are_listed(self):
         self.make_slot(self.tutor)
@@ -53,6 +54,48 @@ class PickerPageTests(GoogleTestCase):
     def test_tutor_page_has_no_picker(self):
         self.login_as(self.tutor)
         self.assertIsNone(picker_data(self.client.get("/requests").get_data(as_text=True)))
+
+
+class BookingPickerTests(GoogleTestCase):
+    def test_booking_form_shows_own_free_time_sessions_and_open_requests(self):
+        self.make_slot(self.tutor)
+        other_tutor = self.make_user("tutor", "Other Tutor")
+        self.make_slot(other_tutor, subject="English")
+        self.make_session(self.tutor, self.tutee, date="2027-02-03")
+        open_id = self.make_request(self.tutee, date="2027-02-09")
+        self.login_as(self.tutor)
+        html = self.client.get(f"/sessions/new?request_id={open_id}").get_data(as_text=True)
+        self.assertIn("data-slot-picker", html)
+        data = picker_data(html)
+        self.assertEqual(data["mode"], "session")
+        self.assertEqual([f["subject"] for f in data["free"]], ["Math"])  # Only this tutor's.
+        kinds = sorted(e["kind"] for e in data["events"])
+        self.assertEqual(kinds, ["open", "session"])
+        session_event = next(e for e in data["events"] if e["kind"] == "session")
+        self.assertIn("Ella Santos", session_event["clash"])
+        self.assertEqual(data["requests"][str(open_id)]["tutee_id"], self.tutee)
+
+    def test_other_tutors_sessions_show_only_as_tutee_busy_times(self):
+        other_tutor = self.make_user("tutor", "Other Tutor")
+        self.make_session(other_tutor, self.tutee, date="2027-02-03")
+        self.login_as(self.tutor)
+        data = picker_data(self.client.get("/sessions/new").get_data(as_text=True))
+        self.assertEqual(data["events"], [])
+        self.assertEqual(data["tutee_busy"][str(self.tutee)],
+                         [{"date": "2027-02-03", "start": "14:00", "end": "15:00"}])
+
+    def test_edit_form_leaves_out_the_session_being_edited(self):
+        session_id = self.make_session(self.tutor, self.tutee)
+        self.login_as(self.tutor)
+        data = picker_data(self.client.get(f"/sessions/{session_id}/edit").get_data(as_text=True))
+        self.assertEqual(data["events"], [])
+        self.assertEqual(data["requests"], {})
+
+    def test_calendar_is_no_longer_in_the_menu(self):
+        for user in (self.tutor, self.tutee, self.coordinator):
+            self.login_as(user)
+            html = self.client.get("/").get_data(as_text=True)
+            self.assertNotIn('href="/calendar"', html)
 
 
 class BusyTests(GoogleTestCase):

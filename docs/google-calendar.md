@@ -53,9 +53,9 @@ Never commit them.
 4. Book, edit, cancel and delete a session: the event appears, changes and disappears in
    Google Calendar.
 
-## The calendar on the request form
+## The calendar on the request and booking forms
 
-Tutees pick a time on a week calendar (`static/slot_picker.js`) instead of
+Tutees (request form) and tutors (Book a session / Edit session) pick a time on a week calendar (`static/slot_picker.js`) instead of
 typing a date and two times: click a slot for one hour, or drag for a longer
 time, then fine-tune with Earlier / Later / Shorter / Longer. The script only
 fills in the form's normal `date`, `start_time` and `end_time` fields, so the
@@ -70,6 +70,14 @@ The calendar draws:
 - the tutee's own Google Calendar events, if they connected Google
   (`/calendar/busy.json`, read with the same `calendar.events` permission;
   events the app created for sessions are left out, and events marked "free" in Google are ignored).
+
+On the booking form the tutor sees their own free times, their own sessions
+(a clash is marked, because the server refuses it), the open requests (click
+one to pick it; this fills in the tutee and time) and, for the chosen tutee,
+the times they already have a session with another tutor (times only).
+
+The Calendar page is not in the menu. Users reach it from the "Connect Google
+Calendar" links on the calendars and on the Sessions page.
 
 Google events are only read for the signed-in user and are never stored.
 

@@ -304,25 +304,79 @@ def _own_request(request_id):
     return row
 
 
-def _picker_data(user, editing_id=None):
-    """What the request-form calendar draws: today (Philippine time), the
-    tutee's own open requests, and when tutors are free for each subject."""
-    mine = [{"date": r["date"], "start": r["start_time"], "end": r["end_time"],
-             "subject": r["subject"], "status": r["status"]}
-            for r in db.get_requests()
-            if r["tutee_id"] == user.id and r["id"] != editing_id
-            and r["status"] in ("pending", "matched", "unmatched")]
-    free = sorted({(slot["subject"], slot["day"], slot["start_time"], slot["end_time"])
-                   for slot in db.get_availability()})
+def _picker_common(user):
+    """Settings every calendar picker needs (static/slot_picker.js)."""
     return {
         "today": datetime.now(calendar.PHILIPPINE_TIME).strftime("%Y-%m-%d"),
-        "requests": mine,
-        "free": [{"subject": s, "day": d, "start": a, "end": b} for s, d, a, b in free],
         "google_configured": google_sync.is_configured(),
         "google_connected": google_sync.is_configured() and google_sync.is_connected(user.id),
         "calendar_url": url_for("pages.calendar_page"),
         "busy_url": url_for("pages.calendar_busy"),
         "holidays_url": url_for("pages.calendar_holidays", year=0).replace("/0.json", "/"),
+    }
+
+
+def _event(row, kind, title, note, clash=None, **extra):
+    return {"date": row["date"], "start": row["start_time"], "end": row["end_time"],
+            "kind": kind, "status": row.get("status"), "title": title, "note": note,
+            "clash": clash, **extra}
+
+
+def _picker_data(user, editing_id=None):
+    """The request-form calendar: the tutee's own open requests, and when
+    tutors are free for each subject."""
+    events = [_event(r, "mine", r["subject"], r["status"],
+                     clash=f"You already asked for {r['subject']} at {r['start_time']}–{r['end_time']}.")
+              for r in db.get_requests()
+              if r["tutee_id"] == user.id and r["id"] != editing_id
+              and r["status"] in ("pending", "matched", "unmatched")]
+    free = sorted({(slot["subject"], slot["day"], slot["start_time"], slot["end_time"])
+                   for slot in db.get_availability()})
+    return {
+        **_picker_common(user),
+        "mode": "request",
+        "events": events,
+        "free": [{"subject": s, "day": d, "start": a, "end": b} for s, d, a, b in free],
+        "legend": [["free", "Tutor free"], ["mine", "Your requests"], ["google", "Google Calendar"],
+                   ["holiday", "Holiday"], ["sel", "Your new request"]],
+    }
+
+
+def _session_picker_data(user, names, editing_id=None):
+    """The booking-form calendar for a tutor: their free times, their own
+    sessions, the open requests, and when each tutee is already booked."""
+    subjects = _request_subjects()
+    events, tutee_busy = [], {}
+    for row in db.get_sessions():
+        if row["id"] == editing_id or row["status"] == "cancelled":
+            continue
+        if row["tutor_id"] == user.id:
+            who = names.get(row["tutee_id"], "?")
+            subject = subjects.get(row["request_id"]) or "Session"
+            events.append(_event(row, "session", f"{subject} · {who}", row["status"],
+                                 clash=f"You already have a session then: {subject} with {who}, "
+                                       f"{row['start_time']}–{row['end_time']}."))
+        else:  # Only the times, so the tutor can avoid a clash for the tutee.
+            tutee_busy.setdefault(row["tutee_id"], []).append(
+                {"date": row["date"], "start": row["start_time"], "end": row["end_time"]})
+    open_requests = {}
+    if editing_id is None:
+        for r in db.get_requests("pending"):
+            open_requests[r["id"]] = {"date": r["date"], "start": r["start_time"], "end": r["end_time"],
+                                      "subject": r["subject"], "tutee_id": r["tutee_id"]}
+            events.append(_event(r, "open", f"{r['subject']} · {names.get(r['tutee_id'], '?')}",
+                                 "open request", request_id=r["id"]))
+    free = [{"subject": slot["subject"], "day": slot["day"], "start": slot["start_time"],
+             "end": slot["end_time"]} for slot in db.get_availability(tutor_id=user.id)]
+    return {
+        **_picker_common(user),
+        "mode": "session",
+        "events": events,
+        "free": free,
+        "requests": open_requests,
+        "tutee_busy": tutee_busy,
+        "legend": [["free", "Your free time"], ["session", "Your sessions"], ["open", "Open requests"],
+                   ["google", "Google Calendar"], ["holiday", "Holiday"], ["sel", "New session"]],
     }
 
 
@@ -493,6 +547,7 @@ def session_new():
     open_requests.sort(key=lambda row: (row["date"], row["start_time"]))
     return render_template("session_form.html", form=form, error=error, names=_names(),
                            open_requests=open_requests, tutees=db.get_users("tutee"),
+                           picker=_session_picker_data(current_user(), _names()),
                            holiday_error=holidays.last_error()), \
         (status_code if error else 200)
 
@@ -517,7 +572,8 @@ def session_edit(session_id):
             flash("Session saved.", "success")
             return redirect(url_for("pages.sessions_page"))
     return render_template("session_form.html", form=form, error=error, names=_names(),
-                           session_id=session_id, holiday_error=holidays.last_error()), \
+                           session_id=session_id, holiday_error=holidays.last_error(),
+                           picker=_session_picker_data(current_user(), _names(), editing_id=session_id)), \
         (status_code if error else 200)
 
 

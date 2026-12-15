@@ -1,13 +1,18 @@
-/* Week calendar for the tutoring-request form, laid out like Google Calendar.
+/* Week calendar for picking a time, laid out like Google Calendar. Used by
+ * the tutee's request form (data.mode "request") and the tutor's booking
+ * form (data.mode "session").
  *
- * Instead of typing a date and two times, the tutee clicks (or drags) on the
+ * Instead of typing a date and two times, the user clicks (or drags) on the
  * calendar. The picked time is written into the form's normal date/start/end
  * inputs, so the server sees exactly the same form as before and checks it
  * with the same rules. Without JavaScript the plain inputs stay visible.
  *
  * The calendar shows:
- *   - green shading where a tutor has listed free time for the chosen subject,
- *   - the tutee's own open requests,
+ *   - green shading for free time (any tutor's for the request form's subject;
+ *     the tutor's own on the booking form),
+ *   - data.events: the tutee's open requests, or the tutor's sessions and the
+ *     open requests (click one to book it),
+ *   - on the booking form, when the chosen tutee already has a session,
  *   - their own Google Calendar events, if they connected Google (Calendar page),
  *   - Philippine public holidays (from the app's Nager.Date cache).
  */
@@ -15,7 +20,7 @@
   "use strict";
 
   const dataEl = document.getElementById("picker-data");
-  const form = document.querySelector("form[data-request-form]");
+  const form = document.querySelector("form[data-slot-picker]");
   if (!dataEl || !form) return;
 
   const data = JSON.parse(dataEl.textContent);
@@ -28,7 +33,33 @@
                   "August", "September", "October", "November", "December"];
 
   const inputs = { date: form.elements.date, start: form.elements.start_time, end: form.elements.end_time };
-  const subject = form.elements.subject;
+  const subject = form.elements.subject;          // Request form
+  const requestSelect = form.elements.request_id; // Booking form
+  const tuteeSelect = form.elements.tutee_id;     // Booking form
+  const bookingMode = data.mode === "session";
+
+  // The subject decides which free time is shaded and what the new block says.
+  function currentSubject() {
+    if (subject) return subject.value;
+    const chosen = requestSelect && data.requests[requestSelect.value];
+    return chosen ? chosen.subject : null;
+  }
+  function chosenTutee() {
+    if (!tuteeSelect) return null;
+    if (tuteeSelect.value) return tuteeSelect.value;
+    const chosen = requestSelect && data.requests[requestSelect.value];
+    return chosen ? String(chosen.tutee_id) : null;
+  }
+  function eventsOn(key) {
+    const list = data.events.filter((e) => e.date === key);
+    const tutee = chosenTutee();
+    if (tutee && data.tutee_busy && data.tutee_busy[tutee]) {
+      data.tutee_busy[tutee].filter((b) => b.date === key).forEach((b) => list.push({
+        ...b, kind: "tutee", title: "Tutee busy", note: "the tutee has another session",
+        clash: `The tutee already has a session at ${b.start}–${b.end}.` }));
+    }
+    return list;
+  }
 
   // ---------------------------------------------------------------- helpers
   const pad = (n) => String(n).padStart(2, "0");
@@ -94,8 +125,7 @@
   bar.append(todayBtn, prevBtn, nextBtn, title, google);
 
   const legend = el("div", "picker-legend");
-  [["free", "Tutor free"], ["mine", "Your requests"], ["google", "Google Calendar"],
-   ["holiday", "Holiday"], ["sel", "Your new request"]].forEach(([cls, text]) => {
+  data.legend.forEach(([cls, text]) => {
     const item = el("span", `key ${cls}`);
     item.append(el("i"), document.createTextNode(text));
     legend.append(item);
@@ -112,7 +142,7 @@
   // ---------------------------------------------------------------- render
   function render() {
     const days = visibleDays();
-    const subj = subject.value;
+    const subj = currentSubject();
     const last = days[days.length - 1];
     title.textContent = first.getMonth() === last.getMonth()
       ? `${MONTHS[first.getMonth()]} ${first.getFullYear()}`
@@ -165,13 +195,14 @@
       if (isPast(day)) col.classList.add("past");
       if (isHoliday(key)) col.classList.add("holiday");
 
-      data.free.filter((f) => f.subject === subj && f.day === DAY_KEYS[weekday(day)])
+      data.free.filter((f) => (!subj || f.subject === subj) && f.day === DAY_KEYS[weekday(day)])
         .forEach((f) => col.append(block("pk-free", toMin(f.start), toMin(f.end))));
 
       const events = [
-        ...data.requests.filter((r) => r.date === key).map((r) => ({
-          cls: `pk-event mine ${r.status}`, start: toMin(r.start), end: toMin(r.end),
-          name: r.subject, note: r.status })),
+        ...eventsOn(key).map((e) => ({
+          cls: `pk-event ${e.kind} ${e.status || ""}${requestSelect && e.request_id != null &&
+            String(e.request_id) === requestSelect.value ? " chosen" : ""}`,
+          start: toMin(e.start), end: toMin(e.end), name: e.title, note: e.note, requestId: e.request_id })),
         ...busyFor(key).filter((e) => !e.all_day).map((e) => ({
           cls: "pk-event google", start: toMin(e.start), end: toMin(e.end), name: e.title, note: "Google" })),
       ].sort((a, b) => a.start - b.start);
@@ -190,6 +221,12 @@
         node.style.width = `calc((100% - 6px) / ${laneEnds.length} - 2px)`;
         node.append(el("strong", null, ev.name), el("span", null, `${hhmm(ev.start)}–${hhmm(ev.end)}`));
         node.title = `${ev.name}, ${hhmm(ev.start)}–${hhmm(ev.end)} (${ev.note})`;
+        if (ev.requestId != null && requestSelect) {
+          // An open request: clicking it picks that request in the form.
+          node.title += ". Click to book it.";
+          node.addEventListener("pointerdown", (e) => e.stopPropagation());
+          node.addEventListener("click", (e) => { e.stopPropagation(); chooseRequest(String(ev.requestId)); });
+        }
         col.append(node);
       });
 
@@ -206,7 +243,7 @@
       if (selection && selection.date === key) {
         const node = block("pk-sel", selection.start, selection.end);
         if (node) {
-          node.append(el("strong", null, subj), el("span", null, `${hhmm(selection.start)}–${hhmm(selection.end)}`));
+          node.append(el("strong", null, subj || "New session"), el("span", null, `${hhmm(selection.start)}–${hhmm(selection.end)}`));
           col.append(node);
         }
       }
@@ -279,19 +316,26 @@
     summary.append(tools);
 
     const notes = el("ul", "pk-notes");
-    const subj = subject.value;
+    const subj = currentSubject();
     const dk = DAY_KEYS[weekday(day)];
-    const tutorFree = data.free.some((f) => f.subject === subj && f.day === dk &&
+    const free = data.free.some((f) => (!subj || f.subject === subj) && f.day === dk &&
       toMin(f.start) <= selection.start && toMin(f.end) >= selection.end);
     if (isHoliday(selection.date)) {
       notes.append(el("li", "bad", "This is a public holiday, so no session can be booked on it."));
     }
-    notes.append(tutorFree
-      ? el("li", "good", `A tutor has listed this time as free for ${subj}.`)
-      : el("li", "warn", `No tutor has listed this whole time for ${subj} yet. You can still ask.`));
-    data.requests.filter((r) => r.date === selection.date &&
-      overlaps(selection.start, selection.end, toMin(r.start), toMin(r.end)))
-      .forEach((r) => notes.append(el("li", "warn", `You already asked for ${r.subject} at ${r.start}–${r.end}.`)));
+    if (bookingMode) {
+      notes.append(free
+        ? el("li", "good", "This is inside the free time you listed.")
+        : el("li", "warn", "This is outside the free time you listed. You can still book it."));
+    } else {
+      notes.append(free
+        ? el("li", "good", `A tutor has listed this time as free for ${subj}.`)
+        : el("li", "warn", `No tutor has listed this whole time for ${subj} yet. You can still ask.`));
+    }
+    // A clash with your own session (or the tutee's) is refused by the server, so it is marked "bad".
+    eventsOn(selection.date).filter((e) => e.clash &&
+      overlaps(selection.start, selection.end, toMin(e.start), toMin(e.end)))
+      .forEach((e) => notes.append(el("li", bookingMode ? "bad" : "warn", e.clash)));
     busyFor(selection.date).filter((e) => e.all_day ||
       overlaps(selection.start, selection.end, toMin(e.start), toMin(e.end)))
       .forEach((e) => notes.append(el("li", "warn", `Busy in your Google Calendar: ${e.title}.`)));
@@ -308,6 +352,17 @@
     inputs.end.value = hhmm(end);
     showError = false;
     render();
+  }
+
+  function chooseRequest(id) {
+    const chosen = data.requests[id];
+    if (!chosen) return;
+    requestSelect.value = id;
+    if (tuteeSelect) tuteeSelect.value = String(chosen.tutee_id);
+    first = startFor(fromKey(chosen.date));
+    setSelection(chosen.date, toMin(chosen.start), toMin(chosen.end));
+    loadHolidays();
+    loadBusy();
   }
 
   function pickDay(key) {
@@ -416,7 +471,14 @@
   todayBtn.addEventListener("click", () => go(startFor(today)));
   prevBtn.addEventListener("click", () => go(addDays(first, -daysShown)));
   nextBtn.addEventListener("click", () => go(addDays(first, daysShown)));
-  subject.addEventListener("change", render);
+  if (subject) subject.addEventListener("change", render);
+  if (tuteeSelect) tuteeSelect.addEventListener("change", render);
+  if (requestSelect) {
+    requestSelect.addEventListener("change", () => {
+      if (requestSelect.value) chooseRequest(requestSelect.value);
+      else render();
+    });
+  }
   narrow.addEventListener("change", () => {
     daysShown = narrow.matches ? 3 : 7;
     go(startFor(selection ? fromKey(selection.date) : first));
@@ -431,7 +493,11 @@
     }
   });
 
-  go(first);
+  if (!selection && requestSelect && data.requests[requestSelect.value]) {
+    chooseRequest(requestSelect.value);   // Came from "Book" on the requests page.
+  } else {
+    go(first);
+  }
   // Start the view around the late morning, like Google Calendar does.
   scroll.scrollTop = (selection ? rowsBetween(START_MIN, Math.max(START_MIN, selection.start - 60)) : 2) *
     parseFloat(getComputedStyle(scroll.firstChild).getPropertyValue("--slot-px") || 24);

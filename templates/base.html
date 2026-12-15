@@ -32,7 +32,6 @@
           {% endif %}
           <a href="{{ url_for('pages.requests_page') }}" {% if here.startswith('pages.request') %}aria-current="page"{% endif %}>Requests</a>
           <a href="{{ url_for('pages.sessions_page') }}" {% if here.startswith('pages.session') %}aria-current="page"{% endif %}>Sessions</a>
-          <a href="{{ url_for('pages.calendar_page') }}" {% if here.startswith('pages.calendar') %}aria-current="page"{% endif %}>Calendar</a>
           {% if me.role in ('coordinator', 'tutor') %}
             <a href="{{ url_for('pages.reports_page') }}" {% if here.startswith('pages.reports') %}aria-current="page"{% endif %}>Hours</a>
           {% endif %}
