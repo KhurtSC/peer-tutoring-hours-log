@@ -19,12 +19,12 @@ from models.session import Session  # noqa: E402
 
 CSV_COLUMNS = ("tutor_id", "username", "full_name", "completed_sessions", "hours", "certificate")
 
-# Chart colors: one series, so one hue (blue), text in text colors, on a light card.
-CHART_BAR = "#257de0"
-CHART_SURFACE = "#ffffff"
-CHART_TEXT = "#191919"
-CHART_MUTED = "#666666"
-CHART_GRID = "#e6e6e6"
+# Chart colors: one series, so one hue (blue), text in text colors, on the dark page.
+CHART_BAR = "#338ced"
+CHART_SURFACE = "#222222"
+CHART_TEXT = "#dddddd"
+CHART_MUTED = "#9c9c9c"
+CHART_GRID = "#3a3a3a"
 
 
 def hours_by_tutor(tutors, sessions, required=REQUIRED_HOURS):

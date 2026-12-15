@@ -1,4 +1,4 @@
-// Takes screenshots of every main page, desktop (1280 px) and phone (380 px), light mode.
+// Takes screenshots of every main page, desktop (1280 px) and phone (380 px).
 // Usage: node take_screenshots.js <output folder> [before|after]
 // Needs the app running on port 5056 with fresh sample data, and puppeteer-core
 // (npm install puppeteer-core, uses the installed Chrome; no browser download).
