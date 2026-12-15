@@ -19,11 +19,11 @@ from models.session import Session  # noqa: E402
 
 CSV_COLUMNS = ("tutor_id", "username", "full_name", "completed_sessions", "hours", "certificate")
 
-# Chart colors per theme: one series, so one hue (blue); text in text colors;
+# Chart colors per theme: one series, so one hue (navy, or gold in dark mode); text in text colors;
 # the surface matches the page's card color so the chart sits in its card.
 CHART_THEMES = {
-    "light": {"bar": "#257de0", "surface": "#ffffff", "text": "#1d1f23", "muted": "#5b6170", "grid": "#dcdfe5"},
-    "dark": {"bar": "#338ced", "surface": "#1f232b", "text": "#e8e9ec", "muted": "#a4a9b6", "grid": "#343a46"},
+    "light": {"bar": "#0f2a52", "surface": "#ffffff", "text": "#0f1d36", "muted": "#64708a", "grid": "#e2e6ee"},
+    "dark": {"bar": "#f2b624", "surface": "#0f1a2e", "text": "#eef2f8", "muted": "#8b98b0", "grid": "#1e2c45"},
 }
 
 

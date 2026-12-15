@@ -1,12 +1,18 @@
 {% extends "base.html" %}
+{% from "_macros.html" import crest %}
 {% block title %}Log in{% endblock %}
+{% block main_class %}auth-page{% endblock %}
 {% block content %}
-<div class="login card">
-  <h1>Log in</h1>
+<div class="auth-title">
+  <span class="crest">{{ crest() }}</span>
+  <h1>Welcome back</h1>
+  <p>Log in with your coordinator, tutor or tutee account.</p>
+</div>
+<div class="login">
   <form method="post" novalidate>
     <div>
       <label for="username">Username</label>
-      <input id="username" name="username" value="{{ username }}" autocomplete="username" required autofocus>
+      <input id="username" name="username" value="{{ username }}" autocomplete="username" autocapitalize="none" required autofocus>
     </div>
     <div>
       <label for="password">Password</label>
@@ -14,7 +20,6 @@
     </div>
     <button type="submit">Log in</button>
   </form>
-  <p class="muted">Log in with your username, not your email.</p>
 </div>
-<p class="muted" style="text-align:center"><a href="{{ url_for('pages.architecture') }}">System architecture</a></p>
+<p class="switch">Log in with your username, not your email. Accounts are created by a coordinator.</p>
 {% endblock %}

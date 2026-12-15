@@ -29,7 +29,7 @@
             <a class="button small secondary" href="{{ url_for('pages.user_edit', user_id=user.id) }}">Edit</a>
             {% if user.id != me.id %}
               <form method="post" action="{{ url_for('pages.user_delete', user_id=user.id) }}"
-                    onsubmit="return confirm('Delete {{ user.username }} and all their records?')">
+                    data-confirm="Delete this user?" data-detail="{{ user.username }} · {{ user.full_name }}. Their free times, requests and sessions are deleted too.">
                 <button class="danger small" type="submit">Delete</button>
               </form>
             {% endif %}

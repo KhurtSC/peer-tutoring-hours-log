@@ -4,8 +4,8 @@
   <style>
     td.number { text-align: right; font-variant-numeric: tabular-nums; }
     td code { white-space: nowrap; }
-    .done { color: light-dark(#1b5e20, #81c784); }
-    .failed, .error { color: light-dark(#b71c1c, #ef9a9a); font-weight: 600; }
+    .done { color: var(--green); }
+    .failed, .error { color: var(--red); font-weight: 600; }
     .diagram { overflow-x: auto; }
     .diagram svg { min-width: 44rem; }  /* readable on phones: scroll sideways */
     main form { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
@@ -81,7 +81,7 @@
     {% endif %}
   <script type="module">
     import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs";
-        const dark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+        const dark = document.documentElement.dataset.theme === "dark";
         mermaid.initialize({ startOnLoad: true, theme: dark ? "dark" : "default" });
   </script>
 {% endblock %}

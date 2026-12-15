@@ -47,7 +47,7 @@
                 <a class="button small secondary" href="{{ url_for('pages.session_edit', session_id=s.id) }}">Edit</a>
               {% endif %}
               <form method="post" action="{{ url_for('pages.session_delete', session_id=s.id) }}"
-                    onsubmit="return confirm('Delete this session?')">
+                    data-confirm="Delete this session?" data-detail="{{ s.date }}, {{ s.start_time }}–{{ s.end_time }}. Its hours no longer count.">
                 <button class="danger small" type="submit">Delete</button>
               </form>
             </td>

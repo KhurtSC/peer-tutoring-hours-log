@@ -4,26 +4,24 @@
 <h1>{{ 'Service hours' if me.role == 'coordinator' else 'My service hours' }}</h1>
 <p class="muted">Only completed sessions count. A certificate needs at least {{ required }} completed hours.</p>
 
-<div class="tiles">
-  <div class="tile"><div class="value">{{ total | hours }}</div><div class="label">Completed hours</div></div>
+<dl class="facts">
+  <div><dt>Completed hours</dt><dd>{{ total | hours }}</dd></div>
   {% if me.role == 'coordinator' %}
-    <div class="tile"><div class="value">{{ certificates | length }}</div><div class="label">Tutors with a certificate</div></div>
+    <div><dt>Tutors with a certificate</dt><dd>{{ certificates | length }}</dd></div>
   {% else %}
     {% set mine = report[0] if report else None %}
-    <div class="tile"><div class="value">{{ 'Yes' if mine and mine.certificate else 'Not yet' }}</div><div class="label">Certificate</div></div>
+    <div><dt>Certificate</dt><dd>{{ 'Earned' if mine and mine.certificate else 'Not yet' }}</dd></div>
   {% endif %}
-</div>
+</dl>
 
 <p><a class="button" href="{{ url_for('pages.reports_csv') }}" download>Download CSV</a></p>
 
 <h2>Hours per tutor</h2>
-<div class="card">
-  <picture>
-    {# The browser picks the dark chart when the device is in dark mode. #}
-    <source srcset="{{ url_for('pages.reports_chart', theme='dark') }}" media="(prefers-color-scheme: dark)">
-    <img src="{{ url_for('pages.reports_chart') }}" style="width:100%; height:auto; display:block"
+<div class="card chart">
+  {# Both pictures load; style.css shows the one that matches the light/dark switch. #}
+  <img class="chart-light" src="{{ url_for('pages.reports_chart') }}"
        alt="Bar chart of completed hours per tutor. The same numbers are in the table below.">
-  </picture>
+  <img class="chart-dark" src="{{ url_for('pages.reports_chart', theme='dark') }}" alt="">
 </div>
 
 <div class="table-wrap">
