@@ -267,3 +267,59 @@ def get_last_run():
     if latest is None:
         return []
     return _fetch_all("SELECT * FROM pipeline_runs WHERE run_id = ? ORDER BY id", (latest["run_id"],))
+
+
+# ---------------------------------------------------------------- Google Calendar sync
+
+def get_google_token(user_id):
+    return _fetch_one("SELECT * FROM google_tokens WHERE user_id = ?", (user_id,))
+
+
+def save_google_token(user_id, refresh_token, access_token, expires_at, connected_at):
+    """Add or replace a user's Google tokens."""
+    with _connect() as connection:
+        connection.execute(
+            "INSERT INTO google_tokens (user_id, refresh_token, access_token, expires_at, connected_at) "
+            "VALUES (?, ?, ?, ?, ?) ON CONFLICT (user_id) DO UPDATE SET "
+            "refresh_token = excluded.refresh_token, access_token = excluded.access_token, "
+            "expires_at = excluded.expires_at, connected_at = excluded.connected_at",
+            (user_id, refresh_token, access_token, expires_at, connected_at))
+
+
+def update_google_access_token(user_id, access_token, expires_at):
+    with _connect() as connection:
+        connection.execute("UPDATE google_tokens SET access_token = ?, expires_at = ? WHERE user_id = ?",
+                           (access_token, expires_at, user_id))
+
+
+def delete_google_token(user_id):
+    """Forget a user's Google connection and the events it created."""
+    with _connect() as connection:
+        connection.execute("DELETE FROM calendar_events WHERE user_id = ?", (user_id,))
+        connection.execute("DELETE FROM google_tokens WHERE user_id = ?", (user_id,))
+
+
+def get_calendar_event(session_id, user_id):
+    row = _fetch_one("SELECT event_id FROM calendar_events WHERE session_id = ? AND user_id = ?",
+                     (session_id, user_id))
+    return row["event_id"] if row else None
+
+
+def save_calendar_event(session_id, user_id, event_id):
+    with _connect() as connection:
+        connection.execute("INSERT OR REPLACE INTO calendar_events (session_id, user_id, event_id) "
+                           "VALUES (?, ?, ?)", (session_id, user_id, event_id))
+
+
+def delete_calendar_event(session_id, user_id):
+    with _connect() as connection:
+        connection.execute("DELETE FROM calendar_events WHERE session_id = ? AND user_id = ?",
+                           (session_id, user_id))
+
+
+def get_calendar_event_ids(user_id):
+    """The Google event ids this app created in a user's calendar."""
+    with _connect() as connection:
+        rows = connection.execute("SELECT event_id FROM calendar_events WHERE user_id = ?",
+                                  (user_id,)).fetchall()
+    return {row["event_id"] for row in rows}

@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+{% block title %}{{ me.dashboard_name() }}{% endblock %}
+{% block content %}
+{% set icons = {
+  'users': '<path d="M16 19v-1a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v1"/><circle cx="9.5" cy="7.5" r="3.5"/><path d="M21 19v-1a4 4 0 0 0-3-3.85M15.5 4.15a3.5 3.5 0 0 1 0 6.7"/>',
+  'list': '<path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1"/><circle cx="4.5" cy="12" r="1"/><circle cx="4.5" cy="18" r="1"/>',
+  'calendar': '<rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
+  'clock': '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  'chart': '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
+  'pipe': '<path d="M4 6h6v4h4V6h6M4 18h16M12 10v8"/>',
+  'map': '<path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2z"/><path d="M9 4v14M15 6v14"/>',
+  'plus': '<rect x="3.5" y="3.5" width="17" height="17" rx="2.5"/><path d="M12 8v8M8 12h8"/>',
+} %}
+{% macro tile(endpoint, paths, tag, title, text) %}
+  <a class="tile" href="{{ url_for(endpoint) }}">
+    <span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24">{{ paths | safe }}</svg></span>
+    <span class="tag">{{ tag }}</span>
+    <strong>{{ title }}</strong>
+    <span>{{ text }}</span>
+  </a>
+{% endmacro %}
+
+{% set first_name = me.full_name.split()[0] %}
+<section class="hero">
+  <p class="eyebrow"><span class="pulse" aria-hidden="true"></span>{{ me.dashboard_name() }}</p>
+  {% if me.role == 'coordinator' %}
+    <h1>Run the program. <span>Welcome back, {{ first_name }}.</span></h1>
+    <p class="lead">Manage accounts, follow every request and session, and see who has earned a service certificate.</p>
+  {% elif me.role == 'tutor' %}
+    <h1>Share what you know. <span>Welcome back, {{ first_name }}.</span></h1>
+    <p class="lead">Keep your free times up to date, book open requests and log the sessions you complete.</p>
+  {% else %}
+    <h1>Get the help you need. <span>Welcome back, {{ first_name }}.</span></h1>
+    <p class="lead">Ask for tutoring in a subject, see which tutors are free, and keep track of your sessions.</p>
+  {% endif %}
+</section>
+
+{% if me.role == 'coordinator' %}
+  <dl class="facts">
+    <div><dt>Tutors</dt><dd>{{ stats.tutors }}</dd></div>
+    <div><dt>Tutees</dt><dd>{{ stats.tutees }}</dd></div>
+    <div><dt>Pending requests</dt><dd>{{ stats.pending }}</dd></div>
+    <div><dt>Scheduled sessions</dt><dd>{{ stats.scheduled }}</dd></div>
+  </dl>
+  <h2>Where would you like to go?</h2>
+  <div class="tiles">
+    {{ tile('pages.users_page', icons['users'], 'Accounts', 'Users', 'Create, edit and delete accounts for every role.') }}
+    {{ tile('pages.requests_page', icons['list'], 'Tutees', 'Requests', 'Every tutoring request and the tutors who match it.') }}
+    {{ tile('pages.sessions_page', icons['calendar'], 'Log', 'Sessions', 'The full session log, by status.') }}
+    {{ tile('pages.reports_page', icons['chart'], 'Reports', 'Hours report', 'Service hours, chart, certificate list and CSV export.') }}
+    {{ tile('pages.pipeline_page', icons['pipe'], 'Data', 'Pipeline', 'Import tutoring requests from a CSV file.') }}
+    {{ tile('pages.architecture', icons['map'], 'System', 'Architecture', 'How the parts of the system fit together.') }}
+  </div>
+
+{% elif me.role == 'tutor' %}
+  <dl class="facts">
+    <div><dt>Completed hours</dt><dd>{{ stats.hours | hours }}</dd></div>
+    <div><dt>Scheduled sessions</dt><dd>{{ stats.scheduled }}</dd></div>
+    <div><dt>Open requests</dt><dd>{{ stats.open_requests }}</dd></div>
+    <div><dt>Free times</dt><dd>{{ stats.slots }}</dd></div>
+  </dl>
+  <h2>Where would you like to go?</h2>
+  <div class="tiles">
+    {{ tile('pages.availability_page', icons['clock'], 'Profile', 'Free times', 'The subjects and times you can tutor.') }}
+    {{ tile('pages.requests_page', icons['list'], 'Book', 'Open requests', 'Pick a request and book it.') }}
+    {{ tile('pages.sessions_page', icons['calendar'], 'Log', 'My sessions', 'Complete, edit or cancel your sessions.') }}
+    {{ tile('pages.reports_page', icons['chart'], 'Hours', 'My hours', 'Your completed service hours and certificate.') }}
+    {{ tile('pages.session_new', icons['plus'], 'Book', 'Book a session', 'From a request, or for a tutee directly.') }}
+  </div>
+
+{% else %}
+  <dl class="facts">
+    <div><dt>Waiting for a tutor</dt><dd>{{ stats.pending }}</dd></div>
+    <div><dt>Matched requests</dt><dd>{{ stats.matched }}</dd></div>
+    <div><dt>Upcoming sessions</dt><dd>{{ stats.scheduled }}</dd></div>
+  </dl>
+  <h2>Where would you like to go?</h2>
+  <div class="tiles">
+    {{ tile('pages.requests_page', icons['list'], 'Help', 'My requests', 'Ask for tutoring and see the tutors who are free.') }}
+    {{ tile('pages.sessions_page', icons['calendar'], 'Log', 'My sessions', 'When your sessions are, and with whom.') }}
+  </div>
+{% endif %}
+{% endblock %}

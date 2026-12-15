@@ -1,0 +1,71 @@
+{% from "_macros.html" import crest %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f6f7fa" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0a1222" media="(prefers-color-scheme: dark)">
+  <title>{% block title %}Home{% endblock %} · Peer Tutoring</title>
+  {# theme.js runs before the page is drawn, so dark mode never flashes white. #}
+  <script src="{{ url_for('static', filename='theme.js') }}"></script>
+  <script src="{{ url_for('static', filename='confirm.js') }}" defer></script>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  {% block head %}{% endblock %}
+</head>
+<body>
+  <header class="masthead">
+    <div class="wrap bar">
+      <a class="brand" href="{{ url_for('pages.index') }}" aria-label="Peer Tutoring, home">
+        <span class="crest">{{ crest() }}</span>
+        <span class="brand-text"><strong>Peer Tutoring</strong><span>Matching and Hours Log</span></span>
+      </a>
+      {% if me %}
+        {% set here = request.endpoint or '' %}
+        <nav aria-label="Main">
+          <a href="{{ url_for('pages.index') }}" {% if here == 'pages.index' %}aria-current="page"{% endif %}>Dashboard</a>
+          {% if me.role == 'coordinator' %}
+            <a href="{{ url_for('pages.users_page') }}" {% if here.startswith('pages.user') %}aria-current="page"{% endif %}>Users</a>
+          {% endif %}
+          {% if me.role == 'tutor' %}
+            <a href="{{ url_for('pages.availability_page') }}" {% if here.startswith('pages.availability') %}aria-current="page"{% endif %}>Free times</a>
+          {% endif %}
+          <a href="{{ url_for('pages.requests_page') }}" {% if here.startswith('pages.request') %}aria-current="page"{% endif %}>Requests</a>
+          <a href="{{ url_for('pages.sessions_page') }}" {% if here.startswith('pages.session') %}aria-current="page"{% endif %}>Sessions</a>
+          {% if me.role in ('coordinator', 'tutor') %}
+            <a href="{{ url_for('pages.reports_page') }}" {% if here.startswith('pages.reports') %}aria-current="page"{% endif %}>Hours</a>
+          {% endif %}
+          {% if me.role == 'coordinator' %}
+            <a href="{{ url_for('pages.pipeline_page') }}" {% if here == 'pages.pipeline_page' %}aria-current="page"{% endif %}>Pipeline</a>
+          {% endif %}
+        </nav>
+        <div class="account">
+          {% set parts = me.full_name.split() %}
+          <div class="who" title="{{ me.full_name }} ({{ me.role }})">
+            <span class="avatar" aria-hidden="true">{{ (parts[0][0] ~ (parts[-1][0] if parts | length > 1 else '')) | upper }}</span>
+            <span class="who-text"><strong>{{ me.full_name }}</strong><span>{{ me.role }}</span></span>
+          </div>
+          <form method="post" action="{{ url_for('pages.logout') }}">
+            <button class="secondary small" type="submit">Log out</button>
+          </form>
+        </div>
+      {% endif %}
+    </div>
+  </header>
+
+  <main class="wrap {% block main_class %}{% endblock %}">
+    {% for category, message in get_flashed_messages(with_categories=true) %}
+      <p class="msg {{ category }}" role="{{ 'alert' if category == 'error' else 'status' }}">{{ message }}</p>
+    {% endfor %}
+    {% if error %}<p class="msg error" role="alert">{{ error }}</p>{% endif %}
+    {% block content %}{% endblock %}
+  </main>
+
+  <footer>
+    <div class="wrap">
+      <span>Peer Tutoring &middot; Matching and Hours Log</span>
+      <a href="{{ url_for('pages.architecture') }}">System architecture</a>
+    </div>
+  </footer>
+</body>
+</html>

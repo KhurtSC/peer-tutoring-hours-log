@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block title %}Users{% endblock %}
+{% block content %}
+<h1>Users</h1>
+
+<section class="card">
+  <h2 style="margin-top:0">Create a user</h2>
+  {% include "_user_fields.html" %}
+</section>
+
+<h2>All users</h2>
+<div class="filters" role="group" aria-label="Filter by role">
+  <a class="button small {{ '' if not role else 'secondary' }}" href="{{ url_for('pages.users_page') }}">All</a>
+  {% for r in ROLES %}
+    <a class="button small {{ '' if role == r else 'secondary' }}" href="{{ url_for('pages.users_page', role=r) }}">{{ r | capitalize }}s</a>
+  {% endfor %}
+</div>
+<div class="table-wrap">
+  <table>
+    <thead><tr><th>Username</th><th>Name</th><th>Email</th><th>Role</th><th>Actions</th></tr></thead>
+    <tbody>
+      {% for user in users %}
+        <tr>
+          <td>{{ user.username }}</td>
+          <td>{{ user.full_name }}</td>
+          <td>{{ user.email }}</td>
+          <td>{{ user.role }}</td>
+          <td class="actions">
+            <a class="button small secondary" href="{{ url_for('pages.user_edit', user_id=user.id) }}">Edit</a>
+            {% if user.id != me.id %}
+              <form method="post" action="{{ url_for('pages.user_delete', user_id=user.id) }}"
+                    data-confirm="Delete this user?" data-detail="{{ user.username }} · {{ user.full_name }}. Their free times, requests and sessions are deleted too.">
+                <button class="danger small" type="submit">Delete</button>
+              </form>
+            {% endif %}
+          </td>
+        </tr>
+      {% else %}
+        <tr><td colspan="5">No users.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

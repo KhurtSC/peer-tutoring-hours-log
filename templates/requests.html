@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% block title %}Requests{% endblock %}
+{% block content %}
+{% if me.role == 'tutee' %}
+  <h1>My requests</h1>
+  <section class="card">
+    <h2 style="margin-top:0">Ask for tutoring</h2>
+    {% set button = 'Create request' %}
+    {% include "_request_fields.html" %}
+  </section>
+{% elif me.role == 'tutor' %}
+  <h1>Open requests</h1>
+  <p class="muted">Requests waiting for a tutor. Book one to turn it into a session.</p>
+{% else %}
+  <h1>All requests</h1>
+{% endif %}
+
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr>
+        <th>Date</th><th>Time</th><th>Subject</th>
+        {% if me.role != 'tutee' %}<th>Tutee</th>{% endif %}
+        <th>Status</th><th>Actions</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for req in requests %}
+        <tr>
+          <td>{{ req.date }}</td>
+          <td>{{ req.start_time }}–{{ req.end_time }}</td>
+          <td>{{ req.subject }}</td>
+          {% if me.role != 'tutee' %}<td>{{ names.get(req.tutee_id, '?') }}</td>{% endif %}
+          <td><span class="badge {{ req.status }}">{{ req.status }}</span></td>
+          <td class="actions">
+            {% if me.role == 'tutor' %}
+              <a class="button small" href="{{ url_for('pages.session_new', request_id=req.id) }}">Book</a>
+            {% else %}
+              <a class="button small secondary" href="{{ url_for('pages.request_detail', request_id=req.id) }}">Matches</a>
+            {% endif %}
+            {% if me.role == 'tutee' %}
+              {% if req.status != 'matched' %}
+                <a class="button small secondary" href="{{ url_for('pages.request_edit', request_id=req.id) }}">Edit</a>
+              {% endif %}
+              {% if req.status in ('pending', 'unmatched') %}
+                <form method="post" action="{{ url_for('pages.request_cancel', request_id=req.id) }}">
+                  <button class="secondary small" type="submit">Cancel</button>
+                </form>
+              {% endif %}
+              <form method="post" action="{{ url_for('pages.request_delete', request_id=req.id) }}"
+                    data-confirm="Delete this request?" data-detail="{{ req.subject }} · {{ req.date }}, {{ req.start_time }}–{{ req.end_time }}">
+                <button class="danger small" type="submit">Delete</button>
+              </form>
+            {% endif %}
+          </td>
+        </tr>
+      {% else %}
+        <tr><td colspan="6">No requests.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

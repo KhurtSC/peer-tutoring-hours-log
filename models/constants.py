@@ -33,3 +33,9 @@ COMMON_PASSWORDS = frozenset({
 # username is locked for LOCKOUT_MINUTES.
 MAX_FAILED_LOGINS = 5
 LOCKOUT_MINUTES = 15
+
+# Service hours: a tutor with at least this many COMPLETED hours earns a
+# certificate (exactly REQUIRED_HOURS counts). PLACEHOLDER until the team
+# confirms the number from the instructor's guide: the sample data reaches at
+# most 3.0 hours per tutor, so a 20-hour threshold would show an empty list.
+REQUIRED_HOURS = 3

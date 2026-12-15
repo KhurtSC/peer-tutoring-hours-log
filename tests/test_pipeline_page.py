@@ -65,4 +65,7 @@ class PipelinePageTests(ApiTestCase):
         self.assertEqual(self.client.get("/pipeline").status_code, 403)
         with self.client.session_transaction() as flask_session:
             flask_session.clear()
-        self.assertEqual(self.client.get("/pipeline").status_code, 401)
+        # Logged out: a page sends the browser to the login page instead of a 401.
+        response = self.client.get("/pipeline")
+        self.assertEqual(response.status_code, 302)
+        self.assertIn("/login", response.headers["Location"])

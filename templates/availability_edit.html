@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}Edit free time{% endblock %}
+{% block content %}
+<h1>Edit free time</h1>
+<section class="card">
+  {% set button = 'Save' %}
+  {% include "_slot_fields.html" %}
+</section>
+<p><a href="{{ url_for('pages.availability_page') }}">Back to free times</a></p>
+{% endblock %}
