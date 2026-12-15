@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Architecture · Peer Tutoring Matching and Hours Log</title>
+<!--
+  System architecture page. One self-contained file (no external CSS, fonts or JS):
+  it is served by Flask at /architecture and kept here in docs/.
+  Light and dark mode follow the device setting (prefers-color-scheme).
+  Update the status badges when a part changes (e.g. Planned -> Live after deploying).
+-->
+<style>
+  :root {
+    --bg: #f7f7f5; --panel: #ffffff; --text: #1d1f23; --muted: #5d6470; --line: #d9dbe0;
+    /* Status colours */
+    --live: #1f7a3d; --live-bg: #e3f4e8;
+    --sim: #8a5a00; --sim-bg: #fdf0d5;
+    --planned: #3b5bab; --planned-bg: #e4ebfa;
+    --inactive: #5d6470; --inactive-bg: #eceef1;
+    /* Layer colours */
+    --users: #7a4fc2; --hosting: #2f6fcf; --frontend: #0f8a80;
+    --backend: #4a55c9; --data: #c0631a; --external: #c2407a;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #15171b; --panel: #1f2228; --text: #e8eaee; --muted: #a2a9b5; --line: #343943;
+      --live: #6fd394; --live-bg: #183324;
+      --sim: #f0c065; --sim-bg: #3a2e14;
+      --planned: #93b0f5; --planned-bg: #1f2a45;
+      --inactive: #a2a9b5; --inactive-bg: #2b2f37;
+      --users: #b293ec; --hosting: #79a8f0; --frontend: #4fc7bc;
+      --backend: #9ba3f2; --data: #f0a066; --external: #ef8bb8;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  main { max-width: 1100px; margin: 0 auto; padding: 24px 16px 48px; }
+  h1 { font-size: 1.75rem; line-height: 1.2; margin: 0 0 8px; }
+  h2 { font-size: 1.25rem; margin: 40px 0 12px; }
+  p { margin: 0 0 12px; }
+  .summary { color: var(--muted); max-width: 70ch; }
+  code { font-family: ui-monospace, Consolas, monospace; font-size: 0.9em; }
+
+  /* Legends */
+  .legend { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; margin: 12px 0; padding: 0; list-style: none; }
+  .legend-title { font-weight: 600; margin-right: 4px; }
+  .swatch { display: inline-block; width: 14px; height: 14px; border-radius: 3px; vertical-align: -2px; margin-right: 6px; }
+
+  /* Status badges */
+  .badge {
+    display: inline-block; font-size: 0.75rem; font-weight: 600; padding: 1px 8px;
+    border-radius: 999px; white-space: nowrap; border: 1px solid transparent;
+  }
+  .live { color: var(--live); background: var(--live-bg); }
+  .sim { color: var(--sim); background: var(--sim-bg); }
+  .planned { color: var(--planned); background: var(--planned-bg); border-style: dashed; border-color: var(--planned); }
+  .inactive { color: var(--inactive); background: var(--inactive-bg); }
+
+  /* Layer diagram */
+  .layer {
+    display: grid; grid-template-columns: 160px 1fr; gap: 12px; align-items: start;
+    background: var(--panel); border: 1px solid var(--line); border-left: 6px solid var(--layer-color);
+    border-radius: 8px; padding: 12px;
+  }
+  .layer-name { font-weight: 700; color: var(--layer-color); }
+  .layer-name small { display: block; font-weight: 400; color: var(--muted); }
+  .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px; }
+  .card { border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; }
+  .card strong { display: block; }
+  .card span.note { display: block; color: var(--muted); font-size: 0.85rem; margin-top: 2px; }
+  .card .badge { margin-top: 6px; }
+  .link {
+    margin: 0 0 0 40px; padding: 6px 0 6px 18px; border-left: 2px dashed var(--line);
+    color: var(--muted); font-size: 0.9rem;
+  }
+  .link::before { content: "↓ "; color: var(--text); font-weight: 700; }
+
+  /* Pipelines */
+  .steps { display: flex; flex-wrap: wrap; gap: 8px; padding: 0; margin: 0; list-style: none; counter-reset: step; }
+  .steps li {
+    flex: 1 1 140px; background: var(--panel); border: 1px solid var(--line);
+    border-top: 4px solid var(--layer-color, var(--line)); border-radius: 6px; padding: 8px 10px; position: relative;
+  }
+  .steps li strong { display: block; }
+  .steps li span.note { display: block; color: var(--muted); font-size: 0.85rem; }
+
+  /* Runtime flows */
+  .flows { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; }
+  .flow { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 12px 16px; }
+  .flow h3 { margin: 0 0 8px; font-size: 1.05rem; }
+  .flow ol { margin: 0; padding-left: 22px; }
+  .flow li { margin-bottom: 6px; }
+
+  .connections { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 12px 16px; margin: 0; }
+  .connections li { margin-bottom: 4px; }
+
+  .not-built { background: var(--panel); border: 1px dashed var(--muted); border-radius: 8px; padding: 12px 16px; }
+  .not-built ul { margin: 8px 0 0; padding-left: 20px; }
+  footer { margin-top: 40px; color: var(--muted); font-size: 0.85rem; }
+
+  /* Phones: stack the layer label above its cards */
+  @media (max-width: 640px) {
+    h1 { font-size: 1.4rem; }
+    .layer { grid-template-columns: 1fr; }
+    .link { margin-left: 16px; }
+    .flows { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<main>
+
+<header>
+  <h1>Peer Tutoring Matching and Hours Log</h1>
+  <p class="summary">
+    Tutees request help in a subject at a preferred time. The system matches each request to a
+    tutor who teaches that subject and is free then, books the session without double-booking
+    anyone or using a Philippine holiday, logs the hours, and reports each tutor's service
+    hours and certificate eligibility. Built with Flask, SQLite and plain HTML/CSS.
+  </p>
+  <ul class="legend" aria-label="Status legend">
+    <li class="legend-title">Status:</li>
+    <li><span class="badge live">Live</span> built and working</li>
+    <li><span class="badge sim">Simulated</span> temporary stand-in with fixed rules or data</li>
+    <li><span class="badge planned">Planned</span> not built yet</li>
+    <li><span class="badge inactive">Inactive</span> built but switched off (none at the moment)</li>
+  </ul>
+</header>
+
+<section aria-labelledby="layers-title">
+  <h2 id="layers-title">System layers</h2>
+
+  <div class="layer" style="--layer-color: var(--users)">
+    <div class="layer-name">Users<small>three roles</small></div>
+    <div class="cards">
+      <div class="card"><strong>Coordinator</strong><span class="note">Manages users, views reports, certificate list and Pipeline page</span><span class="badge live">Live</span></div>
+      <div class="card"><strong>Tutor</strong><span class="note">Sets subjects and free times, books and logs sessions</span><span class="badge live">Live</span></div>
+      <div class="card"><strong>Tutee</strong><span class="note">Requests tutoring, sees matches and own sessions</span><span class="badge live">Live</span></div>
+    </div>
+  </div>
+  <p class="link">Phone or desktop browser over HTTPS; REST clients (Postman) send JSON to <code>/api</code></p>
+
+  <div class="layer" style="--layer-color: var(--hosting)">
+    <div class="layer-name">Hosting<small>free tier</small></div>
+    <div class="cards">
+      <div class="card"><strong>Render web service</strong><span class="note"><code>gunicorn app:app</code>, Python 3.13. Sleeps when idle; disk is wiped on restart</span><span class="badge planned">Planned</span></div>
+      <div class="card"><strong>GitHub repository</strong><span class="note">Source code, feature branches, reviewed pull requests</span><span class="badge live">Live</span></div>
+    </div>
+  </div>
+  <p class="link">gunicorn passes each request to the Flask app</p>
+
+  <div class="layer" style="--layer-color: var(--frontend)">
+    <div class="layer-name">Frontend<small>Flask templates, HTML/CSS</small></div>
+    <div class="cards">
+      <div class="card"><strong>Login, dashboards and forms</strong><span class="note">Profiles, availability, requests, sessions, users (<code>pages.py</code>)</span><span class="badge planned">Planned</span></div>
+      <div class="card"><strong>Hours report and certificate list</strong><span class="note">Matplotlib chart and CSV export</span><span class="badge planned">Planned</span></div>
+      <div class="card"><strong>Pipeline page</strong><span class="note">Each stage's status, counts and run time for the last run</span><span class="badge planned">Planned</span></div>
+      <div class="card"><strong>Architecture page</strong><span class="note">This page, <code>/architecture</code></span><span class="badge live">Live</span></div>
+      <div class="card"><strong>Compare page</strong><span class="note">AI slop version vs final version</span><span class="badge planned">Planned</span></div>
+    </div>
+  </div>
+  <p class="link">Pages call Python functions directly; browsers and REST clients call <code>/api</code> with a session cookie</p>
+
+  <div class="layer" style="--layer-color: var(--backend)">
+    <div class="layer-name">Backend<small>Flask, Python</small></div>
+    <div class="cards">
+      <div class="card"><strong>REST API</strong><span class="note"><code>api.py</code>: users, availability, requests, matches, sessions, last pipeline run</span><span class="badge live">Live</span></div>
+      <div class="card"><strong>Login and roles</strong><span class="note"><code>auth.py</code>: username login, strong hashed passwords, lockout after 5 failed logins, 401/403 checks, ownership</span><span class="badge live">Live</span></div>
+      <div class="card"><strong>Domain classes and errors</strong><span class="note"><code>models/</code>: User, Coordinator, Tutor, Tutee, Session; custom exceptions</span><span class="badge live">Live</span></div>
+      <div class="card"><strong>Booking rules</strong><span class="note">No overlap for tutor or tutee (back-to-back allowed), no holidays</span><span class="badge live">Live</span></div>
+      <div class="card"><strong>Request and availability validation</strong><span class="note"><code>pipeline/validate.py</code>: basic checks for now</span><span class="badge sim">Simulated</span></div>
+      <div class="card"><strong>Matching</strong><span class="note"><code>find_matches</code>: subject, weekday and time window for now</span><span class="badge sim">Simulated</span></div>
+      <div class="card"><strong>Processing pipeline</strong><span class="note"><code>python -m pipeline.run</code>: writes a sample run log for now</span><span class="badge sim">Simulated</span></div>
+      <div class="card"><strong>Holiday check</strong><span class="note"><code>services/holidays.py</code>: fixed list of PH holidays for now</span><span class="badge sim">Simulated</span></div>
+    </div>
+  </div>
+  <p class="link">Parameterized SQL through Python's <code>sqlite3</code>; the pipeline reads CSV files with the <code>csv</code> module</p>
+
+  <div class="layer" style="--layer-color: var(--data)">
+    <div class="layer-name">Data<small>SQLite and files</small></div>
+    <div class="cards">
+      <div class="card"><strong>SQLite database</strong><span class="note">users, availability, requests, sessions, pipeline_runs</span><span class="badge live">Live</span></div>
+      <div class="card"><strong>Sample data</strong><span class="note"><code>python -m scripts.seed</code>: 20 users per role, 20+ rows per table; runs automatically when the database is empty</span><span class="badge live">Live</span></div>
+      <div class="card"><strong>Raw CSV input</strong><span class="note"><code>data/raw/requests.csv</code>: 22 valid rows and 5 bad ones</span><span class="badge live">Live</span></div>
+      <div class="card"><strong>Processed output</strong><span class="note"><code>data/processed/</code>: cleaned rows and rejection reasons</span><span class="badge planned">Planned</span></div>
+    </div>
+  </div>
+  <p class="link">Backend only: HTTPS GET with a timeout, cached results and a friendly message on failure</p>
+
+  <div class="layer" style="--layer-color: var(--external)">
+    <div class="layer-name">External APIs<small>no key needed</small></div>
+    <div class="cards">
+      <div class="card"><strong>Nager.Date</strong><span class="note">Philippine public holidays, so no session is booked on one. Currently a fixed list stands in for it</span><span class="badge sim">Simulated</span></div>
+    </div>
+  </div>
+</section>
+
+<section aria-labelledby="colors-title">
+  <h2 id="colors-title">Color legend</h2>
+  <ul class="legend" aria-label="Layer colour legend">
+    <li><span class="swatch" style="background: var(--users)"></span>Users</li>
+    <li><span class="swatch" style="background: var(--hosting)"></span>Hosting</li>
+    <li><span class="swatch" style="background: var(--frontend)"></span>Frontend</li>
+    <li><span class="swatch" style="background: var(--backend)"></span>Backend</li>
+    <li><span class="swatch" style="background: var(--data)"></span>Data</li>
+    <li><span class="swatch" style="background: var(--external)"></span>External APIs</li>
+  </ul>
+  <p class="summary">The coloured edge on each layer, pipeline step and flow tells you which layer it belongs to.
+    The badge shows its status. Planned badges have a dashed border, so status does not depend on colour alone.</p>
+</section>
+
+<section aria-labelledby="connections-title">
+  <h2 id="connections-title">Connections</h2>
+  <ul class="connections">
+    <li><strong>Browser → Render:</strong> HTTPS page requests and form posts</li>
+    <li><strong>REST client → <code>/api</code>:</strong> JSON over HTTPS; login sets a signed, HTTP-only session cookie</li>
+    <li><strong>Flask → SQLite:</strong> <code>services/db.py</code>, parameterized SQL, foreign keys switched on</li>
+    <li><strong>Pipeline → <code>data/raw/</code>:</strong> reads CSV rows; writes one <code>pipeline_runs</code> row per stage</li>
+    <li><strong>Backend → Nager.Date:</strong> HTTPS GET for Philippine holidays (planned; fixed list for now)</li>
+    <li><strong>GitHub → Render:</strong> each push to <code>main</code> triggers a new build and deploy (planned)</li>
+  </ul>
+</section>
+
+<section aria-labelledby="build-title">
+  <h2 id="build-title">Build and deployment pipeline</h2>
+  <ol class="steps" style="--layer-color: var(--hosting)">
+    <li><strong>1. Feature branch</strong><span class="note">Each member commits from their own account</span><span class="badge live">Live</span></li>
+    <li><strong>2. Pull request</strong><span class="note">Reviewed by another member; tests must pass</span><span class="badge live">Live</span></li>
+    <li><strong>3. Merge to main</strong><span class="note">GitHub</span><span class="badge live">Live</span></li>
+    <li><strong>4. Render build</strong><span class="note"><code>pip install -r requirements.txt</code></span><span class="badge planned">Planned</span></li>
+    <li><strong>5. Start</strong><span class="note"><code>gunicorn app:app</code>; creates tables and loads sample data if empty</span><span class="badge planned">Planned</span></li>
+    <li><strong>6. Live URL</strong><span class="note">Open a few minutes early: the free host sleeps</span><span class="badge planned">Planned</span></li>
+  </ol>
+</section>
+
+<section aria-labelledby="processing-title">
+  <h2 id="processing-title">Processing pipeline</h2>
+  <p class="summary">Run with <code>python -m pipeline.run</code>. Each stage is its own function or class, and logs
+    records in, records out, errors and run time to <code>pipeline_runs</code>. All stages are <span class="badge sim">Simulated</span> until the real pipeline replaces the stub.</p>
+  <ol class="steps" style="--layer-color: var(--backend)">
+    <li><strong>1. Acquire</strong><span class="note">Read rows from the form or <code>data/raw/requests.csv</code></span></li>
+    <li><strong>2. Validate</strong><span class="note">Reject bad rows with a reason (custom <code>ValidationError</code>)</span></li>
+    <li><strong>3. Clean</strong><span class="note">Trim text, fix letter case, pad times to HH:MM</span></li>
+    <li><strong>4. Process</strong><span class="note">Match subject and schedule, skip clashes and Nager.Date holidays, total hours</span></li>
+    <li><strong>5. Store</strong><span class="note">Save to SQLite</span></li>
+    <li><strong>6. Serve</strong><span class="note">API and Pipeline page show the results</span></li>
+  </ol>
+</section>
+
+<section aria-labelledby="flows-title">
+  <h2 id="flows-title">Runtime flows</h2>
+  <div class="flows">
+    <div class="flow">
+      <h3>Flow 1: Request, match and book a session</h3>
+      <ol>
+        <li>Tutee logs in with a username: <code>POST /api/login</code> checks the password hash; 5 wrong passwords lock the username for 15 minutes.</li>
+        <li>Tutee asks for help: <code>POST /api/requests</code>, checked by <code>validate_request</code>, saved as <em>pending</em>.</li>
+        <li>Tutee views tutors: <code>GET /api/requests/&lt;id&gt;/matches</code> runs <code>find_matches</code> on subject and schedule.</li>
+        <li>Tutor books: <code>POST /api/sessions</code> with the <code>request_id</code>.</li>
+        <li>Backend checks <code>overlaps</code> for both the tutor and the tutee: a clash returns <strong>409</strong>.</li>
+        <li>Backend calls <code>is_holiday(date)</code> (Nager.Date): a holiday returns <strong>400</strong>.</li>
+        <li>Session is saved, the request becomes <em>matched</em>, and the API returns <strong>201</strong>.</li>
+      </ol>
+    </div>
+    <div class="flow">
+      <h3>Flow 2: CSV import to the Pipeline page</h3>
+      <ol>
+        <li>A CSV of requests is placed in <code>data/raw/</code>.</li>
+        <li><code>python -m pipeline.run</code> starts a run with a new <code>run_id</code>.</li>
+        <li>Acquire reads every row; Validate and Clean reject bad rows, each with a reason.</li>
+        <li>Process matches the valid requests to free tutors.</li>
+        <li>Store saves the requests and writes one log row per stage.</li>
+        <li>Coordinator opens the Pipeline page, which reads <code>GET /api/pipeline/last-run</code>.</li>
+      </ol>
+    </div>
+  </div>
+</section>
+
+<section aria-labelledby="not-built-title">
+  <h2 id="not-built-title">Not built</h2>
+  <div class="not-built">
+    <p>Left out on purpose to keep the system simple (the project's cut list):</p>
+    <ul>
+      <li>Chat or video calls</li>
+      <li>Email or SMS notifications</li>
+      <li>An hour-approval step</li>
+      <li>Payments of any kind</li>
+      <li>Roles beyond coordinator, tutor and tutee</li>
+      <li>A frontend framework or animations</li>
+    </ul>
+  </div>
+</section>
+
+<footer>
+  CS-06 · ELEC4-B · SY 2026-2027. All data in this system is made up.
+</footer>
+
+</main>
+</body>
+</html>
