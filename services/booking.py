@@ -10,7 +10,7 @@ Every function raises an AppError subclass (models/errors.py) on a problem.
 from werkzeug.security import generate_password_hash
 
 from models.errors import ConflictError, NotFoundError, ScheduleConflictError, ValidationError
-from services import db, holidays
+from services import db, google_sync, holidays
 from services.matching import overlaps
 from services.validation import clean_id, validate_session, validate_user
 
@@ -111,6 +111,7 @@ def book_session(row, tutor_id):
     new_id = db.add_session(cleaned)
     if tutoring_request and cleaned["status"] != "cancelled":
         db.update_request_status(tutoring_request["id"], "matched")
+    google_sync.sync_session(new_id)  # Copies it to connected Google Calendars; never raises.
     return new_id
 
 
@@ -129,9 +130,11 @@ def change_session(existing, changes):
     db.update_session(existing["id"], cleaned)
     if cleaned["status"] == "cancelled" and existing["status"] != "cancelled":
         reopen_request(existing)
+    google_sync.sync_session(existing["id"])  # Updates or removes the Google events; never raises.
 
 
 def remove_session(existing):
+    google_sync.remove_session_events(existing)  # Before the delete, while the event ids are stored.
     db.delete_session(existing["id"])
     if existing["status"] != "cancelled":
         reopen_request(existing)

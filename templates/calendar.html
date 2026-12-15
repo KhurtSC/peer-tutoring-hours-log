@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block title %}Google Calendar{% endblock %}
+{% block content %}
+<h1>Google Calendar</h1>
+<p class="muted">Connect your Google Calendar once, and your tutoring sessions are added to it automatically.
+  Booking, editing or cancelling a session updates your calendar too.</p>
+
+<section class="card">
+  {% if not configured %}
+    <h2>Not set up yet</h2>
+    <p class="msg warning" role="status">Google Calendar sync is not set up on this server. An administrator needs to add
+      <code>GOOGLE_CLIENT_ID</code> and <code>GOOGLE_CLIENT_SECRET</code> (see <code>docs/google-calendar.md</code>).</p>
+    <p class="muted">Until then, use the <strong>Add to Google Calendar</strong> buttons on the
+      <a href="{{ url_for('pages.sessions_page') }}">Sessions</a> page.</p>
+
+  {% elif connected %}
+    <h2>Connected</h2>
+    <p><span class="badge completed">Connected</span>
+      <span class="muted">since {{ connected_at | replace('T', ' ') | replace('+00:00', ' UTC') }}</span></p>
+    <ul>
+      <li>New sessions you are part of are added to your Google Calendar.</li>
+      <li>Changing a session's date or time updates the event.</li>
+      <li>Cancelling or deleting a session removes the event.</li>
+    </ul>
+    <div class="actions">
+      <form method="post" action="{{ url_for('pages.calendar_sync') }}">
+        <button type="submit">Sync my sessions now</button>
+      </form>
+      <form method="post" action="{{ url_for('pages.calendar_disconnect') }}"
+            data-confirm="Disconnect Google Calendar?" data-detail="New sessions will no longer be added. Events already in your calendar stay there.">
+        <button class="danger" type="submit">Disconnect</button>
+      </form>
+    </div>
+
+  {% else %}
+    <h2>Not connected</h2>
+    <p>You will be sent to Google to choose an account and allow this app to <strong>add and change events</strong>
+      in your calendar. It cannot read your other events' details or your email.</p>
+    <form method="post" action="{{ url_for('pages.calendar_connect') }}">
+      <button type="submit">Connect Google Calendar</button>
+    </form>
+  {% endif %}
+</section>
+
+<p class="muted">The app keeps its own copy of every session: Google Calendar only gets a copy, so the hours report
+  and clash checks never depend on Google. If you edit a tutoring event in Google Calendar, the app does not see the change.</p>
+{% endblock %}

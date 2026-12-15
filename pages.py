@@ -15,10 +15,12 @@ pipeline/validate.py.
 
 import csv
 import os
+import secrets
 from functools import wraps
 
 from flask import (Blueprint, Response, abort, current_app, flash, redirect, render_template,
                    request, send_from_directory, url_for)
+from flask import session as flask_session  # The login cookie; not a tutoring Session.
 from werkzeug.exceptions import TooManyRequests
 
 from auth import authenticate, current_user, log_in, log_out
@@ -28,7 +30,7 @@ from models.session import Session
 from models.user import User
 from pipeline.run import REJECTED_PATH, run_pipeline
 from pipeline.validate import validate_availability, validate_request
-from services import booking, calendar, db, holidays, reports
+from services import booking, calendar, db, google_sync, holidays, reports
 from services.matching import find_matches
 
 pages = Blueprint("pages", __name__)
@@ -422,7 +424,8 @@ def sessions_page():
                 subjects.get(row["request_id"]))
         rows.append(session_dict)
     rows.sort(key=lambda row: (row["date"], row["start_time"]), reverse=True)
-    return render_template("sessions.html", sessions=rows, status=status, names=names)
+    return render_template("sessions.html", sessions=rows, status=status, names=names,
+                           google_connected=google_sync.is_configured() and google_sync.is_connected(user.id))
 
 
 def _request_subjects():
@@ -520,6 +523,75 @@ def session_delete(session_id):
     booking.remove_session(row)
     flash("Session deleted.", "success")
     return redirect(url_for("pages.sessions_page"))
+
+
+# ---------------------------------------------------------------- Google Calendar sync
+
+def _google_redirect_uri():
+    return current_app.config.get("GOOGLE_REDIRECT_URI") or url_for("pages.calendar_callback", _external=True)
+
+
+@pages.route("/calendar")
+@page_role_required()
+def calendar_page():
+    user = current_user()
+    token = db.get_google_token(user.id)
+    return render_template("calendar.html", configured=google_sync.is_configured(),
+                           connected=token is not None, connected_at=token["connected_at"] if token else None)
+
+
+@pages.post("/calendar/connect")
+@page_role_required()
+def calendar_connect():
+    if not google_sync.is_configured():
+        flash("Google Calendar sync is not set up on this server yet.", "error")
+        return redirect(url_for("pages.calendar_page"))
+    # A random value Google sends back, so a forged link cannot connect someone else's calendar.
+    state = secrets.token_urlsafe(24)
+    flask_session["google_state"] = state
+    return redirect(google_sync.authorization_url(state, _google_redirect_uri()))
+
+
+@pages.route("/calendar/callback")
+@page_role_required()
+def calendar_callback():
+    expected = flask_session.pop("google_state", None)
+    if not expected or not secrets.compare_digest(expected, request.args.get("state", "")):
+        flash("That Google sign-in link was not started here, or has expired. Please try again.", "error")
+        return redirect(url_for("pages.calendar_page"))
+    if request.args.get("error") or not request.args.get("code"):
+        flash("Google Calendar was not connected.", "warning")  # e.g. the user pressed Cancel at Google
+        return redirect(url_for("pages.calendar_page"))
+    user = current_user()
+    try:
+        google_sync.connect(user.id, request.args["code"], _google_redirect_uri())
+    except google_sync.GoogleError as problem:
+        flash(problem.message, "error")
+        return redirect(url_for("pages.calendar_page"))
+    synced, problems = google_sync.sync_all_for_user(user.id)
+    flash(f"Google Calendar connected. {synced} scheduled session{'s' if synced != 1 else ''} added.", "success")
+    if problems:
+        flash(f"Some sessions could not be added: {problems[0]}", "warning")
+    return redirect(url_for("pages.calendar_page"))
+
+
+@pages.post("/calendar/sync")
+@page_role_required()
+def calendar_sync():
+    synced, problems = google_sync.sync_all_for_user(current_user().id)
+    if problems:
+        flash(f"Some sessions could not be synced: {problems[0]}", "warning")
+    else:
+        flash(f"{synced} scheduled session{'s' if synced != 1 else ''} synced to Google Calendar.", "success")
+    return redirect(url_for("pages.calendar_page"))
+
+
+@pages.post("/calendar/disconnect")
+@page_role_required()
+def calendar_disconnect():
+    google_sync.disconnect(current_user().id)
+    flash("Google Calendar disconnected. Events already in your calendar stay there.", "success")
+    return redirect(url_for("pages.calendar_page"))
 
 
 # ---------------------------------------------------------------- hours report

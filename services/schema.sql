@@ -62,3 +62,24 @@ CREATE TABLE IF NOT EXISTS pipeline_runs (
     duration_ms REAL NOT NULL DEFAULT 0,
     ran_at      TEXT NOT NULL
 );
+
+-- Google Calendar sync (services/google_sync.py). One row per user who
+-- connected their Google Calendar. The refresh token lets the app add events
+-- for them later; it only has the calendar.events permission. Deleting the
+-- user deletes the row.
+CREATE TABLE IF NOT EXISTS google_tokens (
+    user_id       INTEGER PRIMARY KEY REFERENCES users (id) ON DELETE CASCADE,
+    refresh_token TEXT NOT NULL,
+    access_token  TEXT,
+    expires_at    REAL NOT NULL DEFAULT 0,  -- Unix time when access_token stops working
+    connected_at  TEXT NOT NULL
+);
+
+-- Which Google event belongs to which session in whose calendar, so editing
+-- or cancelling a session can update or remove the same event.
+CREATE TABLE IF NOT EXISTS calendar_events (
+    session_id INTEGER NOT NULL REFERENCES sessions (id) ON DELETE CASCADE,
+    user_id    INTEGER NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+    event_id   TEXT NOT NULL,
+    PRIMARY KEY (session_id, user_id)
+);

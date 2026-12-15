@@ -47,6 +47,12 @@ def create_app(config=None):
         # Largest request body Flask will read (JSON or upload). Bigger requests
         # get 413 before any of our code runs, so nobody can fill the memory.
         MAX_CONTENT_LENGTH=MAX_REQUEST_BYTES,
+        # Google Calendar sync (services/google_sync.py). Off while either is blank.
+        GOOGLE_CLIENT_ID=os.environ.get("GOOGLE_CLIENT_ID", ""),
+        GOOGLE_CLIENT_SECRET=os.environ.get("GOOGLE_CLIENT_SECRET", ""),
+        # The exact callback URL registered in Google Cloud. Blank means this
+        # app's /calendar/callback address as Flask sees it.
+        GOOGLE_REDIRECT_URI=os.environ.get("GOOGLE_REDIRECT_URI", ""),
     )
     if config:
         app.config.update(config)
