@@ -1,0 +1,24 @@
+{# Free-time form, shared by add and edit. #}
+<form class="stack" method="post">
+  <div>
+    <label for="subject">Subject</label>
+    <select id="subject" name="subject" required>
+      {% for s in SUBJECTS %}<option {% if form.subject == s %}selected{% endif %}>{{ s }}</option>{% endfor %}
+    </select>
+  </div>
+  <div>
+    <label for="day">Day</label>
+    <select id="day" name="day" required>
+      {% for d in DAYS %}<option value="{{ d }}" {% if form.day == d %}selected{% endif %}>{{ d | capitalize }}</option>{% endfor %}
+    </select>
+  </div>
+  <div>
+    <label for="start_time">From</label>
+    <input id="start_time" name="start_time" type="time" value="{{ form.start_time or '' }}" required>
+  </div>
+  <div>
+    <label for="end_time">To</label>
+    <input id="end_time" name="end_time" type="time" value="{{ form.end_time or '' }}" required>
+  </div>
+  <div class="full"><button type="submit">{{ button }}</button></div>
+</form>

@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}Request {{ req.id }}{% endblock %}
+{% block content %}
+<h1>{{ req.subject }} on {{ req.date }}</h1>
+<p>{{ req.start_time }}–{{ req.end_time }} · <span class="badge {{ req.status }}">{{ req.status }}</span>
+  {% if me.role == 'coordinator' %} · {{ names.get(req.tutee_id, '?') }}{% endif %}</p>
+
+{% if holiday_error %}<p class="msg warning" role="status">{{ holiday_error }}</p>{% endif %}
+
+<h2>Matching tutors</h2>
+{% if holiday %}
+  <p class="msg warning" role="status">{{ req.date }} is a Philippine holiday, so no session can be booked. Edit the request to pick another date.</p>
+{% elif req.status not in ('pending', 'unmatched') %}
+  <p class="muted">This request is {{ req.status }}, so it is not being matched.</p>
+{% elif matches %}
+  <p class="muted">These tutors teach {{ req.subject }} at that time and are free. A tutor will book the session.</p>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Tutor</th><th>Date</th><th>Time</th></tr></thead>
+      <tbody>
+        {% for match in matches %}
+          <tr><td>{{ names.get(match.tutor_id, '?') }}</td><td>{{ match.date }}</td><td>{{ match.start_time }}–{{ match.end_time }}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+{% else %}
+  <p class="msg warning" role="status">No tutor is free for this subject and time yet. Try another time, or check back later.</p>
+{% endif %}
+
+<p><a href="{{ url_for('pages.requests_page') }}">Back to requests</a></p>
+{% endblock %}

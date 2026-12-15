@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}Edit user{% endblock %}
+{% block content %}
+<h1>Edit user {{ form.username }}</h1>
+<section class="card">
+  {% set editing = true %}
+  {% include "_user_fields.html" %}
+</section>
+<p><a href="{{ url_for('pages.users_page') }}">Back to users</a></p>
+{% endblock %}

@@ -1,0 +1,32 @@
+{# The user form, shared by "Create a user" and "Edit user". `editing` is set on the edit page. #}
+<form class="stack" method="post">
+  <div>
+    <label for="username">Username <span class="hint">3-30 lowercase letters, digits, . - _</span></label>
+    <input id="username" name="username" value="{{ form.username or '' }}" required maxlength="30" autocomplete="off">
+  </div>
+  <div>
+    <label for="full_name">Full name</label>
+    <input id="full_name" name="full_name" value="{{ form.full_name or '' }}" required maxlength="100">
+  </div>
+  <div>
+    <label for="email">Email</label>
+    <input id="email" name="email" type="email" value="{{ form.email or '' }}" required maxlength="254">
+  </div>
+  <div>
+    <label for="role">Role</label>
+    {% if editing %}
+      <input id="role" value="{{ form.role }}" disabled>
+      <input type="hidden" name="role" value="{{ form.role }}">
+    {% else %}
+      <select id="role" name="role" required>
+        {% for r in ROLES %}<option value="{{ r }}" {% if form.role == r %}selected{% endif %}>{{ r }}</option>{% endfor %}
+      </select>
+    {% endif %}
+  </div>
+  <div class="full">
+    <label for="password">Password
+      <span class="hint">{% if editing %}Leave blank to keep the current password. {% endif %}At least 12 characters with a lowercase and an uppercase letter, a digit and a symbol.</span></label>
+    <input id="password" name="password" type="password" autocomplete="new-password" {% if not editing %}required{% endif %}>
+  </div>
+  <div class="full"><button type="submit">{{ 'Save' if editing else 'Create user' }}</button></div>
+</form>

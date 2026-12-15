@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Edit session' if session_id else 'Book a session' }}{% endblock %}
+{% block content %}
+<h1>{{ 'Edit session' if session_id else 'Book a session' }}</h1>
+{% if holiday_error %}<p class="msg warning" role="status">{{ holiday_error }}</p>{% endif %}
+
+<section class="card">
+  <form class="stack" method="post">
+    {% if session_id %}
+      <p class="full">Tutee: <strong>{{ names.get(form.tutee_id, '?') }}</strong></p>
+    {% else %}
+      <div class="full">
+        <label for="request_id">From a request <span class="hint">The tutee, date and times are taken from the request unless you fill them in below.</span></label>
+        <select id="request_id" name="request_id">
+          <option value="">No request: enter the details below</option>
+          {% for req in open_requests %}
+            <option value="{{ req.id }}" {% if form.request_id|string == req.id|string %}selected{% endif %}>
+              {{ req.date }} {{ req.start_time }}–{{ req.end_time }} · {{ req.subject }} · {{ names.get(req.tutee_id, '?') }}
+            </option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="full">
+        <label for="tutee_id">Tutee</label>
+        <select id="tutee_id" name="tutee_id">
+          <option value="">(from the request)</option>
+          {% for t in tutees %}
+            <option value="{{ t.id }}" {% if form.tutee_id|string == t.id|string %}selected{% endif %}>{{ t.full_name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+    {% endif %}
+    <div>
+      <label for="date">Date</label>
+      <input id="date" name="date" type="date" value="{{ form.date or '' }}">
+    </div>
+    <div>
+      <label for="start_time">From</label>
+      <input id="start_time" name="start_time" type="time" value="{{ form.start_time or '' }}">
+    </div>
+    <div>
+      <label for="end_time">To</label>
+      <input id="end_time" name="end_time" type="time" value="{{ form.end_time or '' }}">
+    </div>
+    {% if session_id %}
+      <div>
+        <label for="status">Status</label>
+        <select id="status" name="status">
+          {% for s in SESSION_STATUSES %}<option {% if form.status == s %}selected{% endif %}>{{ s }}</option>{% endfor %}
+        </select>
+      </div>
+    {% endif %}
+    <div class="full"><button type="submit">{{ 'Save' if session_id else 'Book session' }}</button></div>
+  </form>
+</section>
+<p><a href="{{ url_for('pages.sessions_page') }}">Back to sessions</a></p>
+{% endblock %}

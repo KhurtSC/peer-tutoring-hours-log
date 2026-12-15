@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{% block title %}Sessions{% endblock %}
+{% block content %}
+<h1>{{ 'Session log' if me.role == 'coordinator' else 'My sessions' }}</h1>
+{% if me.role == 'tutor' %}
+  <p><a class="button" href="{{ url_for('pages.session_new') }}">Book a session</a></p>
+{% endif %}
+
+<div class="filters" role="group" aria-label="Filter by status">
+  <a class="button small {{ '' if not status else 'secondary' }}" href="{{ url_for('pages.sessions_page') }}">All</a>
+  {% for s in SESSION_STATUSES %}
+    <a class="button small {{ '' if status == s else 'secondary' }}" href="{{ url_for('pages.sessions_page', status=s) }}">{{ s | capitalize }}</a>
+  {% endfor %}
+</div>
+
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr>
+        <th>Date</th><th>Time</th><th>Hours</th>
+        {% if me.role != 'tutor' %}<th>Tutor</th>{% endif %}
+        {% if me.role != 'tutee' %}<th>Tutee</th>{% endif %}
+        <th>Status</th>
+        {% if me.role == 'tutor' %}<th>Actions</th>{% endif %}
+      </tr>
+    </thead>
+    <tbody>
+      {% for s in sessions %}
+        <tr>
+          <td>{{ s.date }}</td>
+          <td>{{ s.start_time }}–{{ s.end_time }}</td>
+          <td class="num">{{ s.duration_hours | hours }}</td>
+          {% if me.role != 'tutor' %}<td>{{ names.get(s.tutor_id, '?') }}</td>{% endif %}
+          {% if me.role != 'tutee' %}<td>{{ names.get(s.tutee_id, '?') }}</td>{% endif %}
+          <td><span class="badge {{ s.status }}">{{ s.status }}</span></td>
+          {% if me.role == 'tutor' %}
+            <td class="actions">
+              {% if s.status == 'scheduled' %}
+                <form method="post" action="{{ url_for('pages.session_status', session_id=s.id, action='complete') }}">
+                  <button class="small" type="submit">Complete</button>
+                </form>
+                <form method="post" action="{{ url_for('pages.session_status', session_id=s.id, action='cancel') }}">
+                  <button class="secondary small" type="submit">Cancel</button>
+                </form>
+              {% endif %}
+              {% if s.status != 'cancelled' %}
+                <a class="button small secondary" href="{{ url_for('pages.session_edit', session_id=s.id) }}">Edit</a>
+              {% endif %}
+              <form method="post" action="{{ url_for('pages.session_delete', session_id=s.id) }}"
+                    onsubmit="return confirm('Delete this session?')">
+                <button class="danger small" type="submit">Delete</button>
+              </form>
+            </td>
+          {% endif %}
+        </tr>
+      {% else %}
+        <tr><td colspan="7">No sessions.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

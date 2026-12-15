@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block title %}Free times{% endblock %}
+{% block content %}
+<h1>My free times</h1>
+<p class="muted">Tutees are matched to you when a request's subject, weekday and time fit inside these.</p>
+
+<section class="card">
+  <h2 style="margin-top:0">Add a free time</h2>
+  {% set button = 'Add free time' %}
+  {% include "_slot_fields.html" %}
+</section>
+
+<div class="table-wrap">
+  <table>
+    <thead><tr><th>Day</th><th>Time</th><th>Subject</th><th>Actions</th></tr></thead>
+    <tbody>
+      {% for slot in slots %}
+        <tr>
+          <td>{{ slot.day | capitalize }}</td>
+          <td>{{ slot.start_time }}–{{ slot.end_time }}</td>
+          <td>{{ slot.subject }}</td>
+          <td class="actions">
+            <a class="button small secondary" href="{{ url_for('pages.availability_edit', slot_id=slot.id) }}">Edit</a>
+            <form method="post" action="{{ url_for('pages.availability_delete', slot_id=slot.id) }}"
+                  onsubmit="return confirm('Delete this free time?')">
+              <button class="danger small" type="submit">Delete</button>
+            </form>
+          </td>
+        </tr>
+      {% else %}
+        <tr><td colspan="4">No free times yet. Add one above.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

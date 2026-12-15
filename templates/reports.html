@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% block title %}Service hours{% endblock %}
+{% block content %}
+<h1>{{ 'Service hours' if me.role == 'coordinator' else 'My service hours' }}</h1>
+<p class="muted">Only completed sessions count. A certificate needs at least {{ required }} completed hours.</p>
+
+<div class="tiles">
+  <div class="tile"><div class="value">{{ total | hours }}</div><div class="label">Completed hours</div></div>
+  {% if me.role == 'coordinator' %}
+    <div class="tile"><div class="value">{{ certificates | length }}</div><div class="label">Tutors with a certificate</div></div>
+  {% else %}
+    {% set mine = report[0] if report else None %}
+    <div class="tile"><div class="value">{{ 'Yes' if mine and mine.certificate else 'Not yet' }}</div><div class="label">Certificate</div></div>
+  {% endif %}
+</div>
+
+<p><a class="button" href="{{ url_for('pages.reports_csv') }}" download>Download CSV</a></p>
+
+<h2>Hours per tutor</h2>
+<div class="card" style="padding:.5rem; background:#fff">
+  <img src="{{ url_for('pages.reports_chart') }}" style="width:100%; height:auto; display:block"
+       alt="Bar chart of completed hours per tutor. The same numbers are in the table below.">
+</div>
+
+<div class="table-wrap">
+  <table>
+    <thead><tr><th>Tutor</th><th>Completed sessions</th><th>Hours</th><th>Certificate</th></tr></thead>
+    <tbody>
+      {% for row in report %}
+        <tr>
+          <td>{{ row.full_name }}</td>
+          <td class="num">{{ row.completed_sessions }}</td>
+          <td class="num">{{ row.hours | hours }}</td>
+          <td>{% if row.certificate %}<span class="badge completed">Earned</span>{% else %}<span class="muted">{{ (required - row.hours) | hours }} h to go</span>{% endif %}</td>
+        </tr>
+      {% else %}
+        <tr><td colspan="4">No tutors yet.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+{% if me.role == 'coordinator' %}
+  <h2>Certificate list</h2>
+  {% if certificates %}
+    <ul>
+      {% for row in certificates %}<li>{{ row.full_name }} ({{ row.hours | hours }} hours)</li>{% endfor %}
+    </ul>
+  {% else %}
+    <p class="muted">No tutor has reached {{ required }} completed hours yet.</p>
+  {% endif %}
+{% endif %}
+{% endblock %}

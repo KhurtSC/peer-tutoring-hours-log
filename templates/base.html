@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>{% block title %}Home{% endblock %} · Peer Tutoring</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  {% block head %}{% endblock %}
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="{{ url_for('pages.index') }}">Peer Tutoring</a>
+      {% if me %}
+        {% set here = request.endpoint %}
+        <nav aria-label="Main">
+          <a href="{{ url_for('pages.index') }}" {% if here == 'pages.index' %}aria-current="page"{% endif %}>Dashboard</a>
+          {% if me.role == 'coordinator' %}
+            <a href="{{ url_for('pages.users_page') }}" {% if here and here.startswith('pages.user') %}aria-current="page"{% endif %}>Users</a>
+          {% endif %}
+          {% if me.role == 'tutor' %}
+            <a href="{{ url_for('pages.availability_page') }}" {% if here and here.startswith('pages.availability') %}aria-current="page"{% endif %}>Free times</a>
+          {% endif %}
+          <a href="{{ url_for('pages.requests_page') }}" {% if here and here.startswith('pages.request') %}aria-current="page"{% endif %}>Requests</a>
+          <a href="{{ url_for('pages.sessions_page') }}" {% if here and here.startswith('pages.session') %}aria-current="page"{% endif %}>Sessions</a>
+          {% if me.role in ('coordinator', 'tutor') %}
+            <a href="{{ url_for('pages.reports_page') }}" {% if here and here.startswith('pages.reports') %}aria-current="page"{% endif %}>Hours</a>
+          {% endif %}
+          {% if me.role == 'coordinator' %}
+            <a href="{{ url_for('pages.pipeline_page') }}" {% if here == 'pages.pipeline_page' %}aria-current="page"{% endif %}>Pipeline</a>
+          {% endif %}
+          <span class="who">{{ me.full_name }} ({{ me.role }})</span>
+          <form class="inline-form" method="post" action="{{ url_for('pages.logout') }}">
+            <button class="secondary small" type="submit">Log out</button>
+          </form>
+        </nav>
+      {% endif %}
+    </div>
+  </header>
+  <main>
+    {% for category, message in get_flashed_messages(with_categories=true) %}
+      <p class="msg {{ category }}" role="{{ 'alert' if category == 'error' else 'status' }}">{{ message }}</p>
+    {% endfor %}
+    {% if error %}<p class="msg error" role="alert">{{ error }}</p>{% endif %}
+    {% block content %}{% endblock %}
+  </main>
+</body>
+</html>

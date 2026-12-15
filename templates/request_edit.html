@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}Edit request{% endblock %}
+{% block content %}
+<h1>Edit request</h1>
+<section class="card">
+  {% set button = 'Save' %}
+  {% include "_request_fields.html" %}
+</section>
+<p><a href="{{ url_for('pages.requests_page') }}">Back to requests</a></p>
+{% endblock %}

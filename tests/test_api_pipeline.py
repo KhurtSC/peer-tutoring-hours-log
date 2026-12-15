@@ -43,8 +43,11 @@ class Member2PagesTests(ApiTestCase):
         for text in ("Live", "Simulated", "Planned", "Inactive", "Nager.Date", "Not built"):
             self.assertIn(text, html)
 
-    def test_home_page_placeholder(self):
-        self.assertEqual(self.client.get("/").status_code, 200)
+    def test_home_page_sends_logged_out_users_to_login(self):
+        # The placeholder became the dashboard (Member 3); logged out, it opens the login page.
+        response = self.client.get("/")
+        self.assertEqual(response.status_code, 302)
+        self.assertIn("/login", response.headers["Location"])
 
     def test_unknown_page_is_html_not_json(self):
         response = self.client.get("/no-such-page")

@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block title %}{{ me.dashboard_name() }}{% endblock %}
+{% block content %}
+<h1>{{ me.dashboard_name() }}</h1>
+<p class="muted">Welcome, {{ me.full_name }}.</p>
+
+{% if me.role == 'coordinator' %}
+  <div class="tiles">
+    <div class="tile"><div class="value">{{ stats.tutors }}</div><div class="label">Tutors</div></div>
+    <div class="tile"><div class="value">{{ stats.tutees }}</div><div class="label">Tutees</div></div>
+    <div class="tile"><div class="value">{{ stats.pending }}</div><div class="label">Pending requests</div></div>
+    <div class="tile"><div class="value">{{ stats.scheduled }}</div><div class="label">Scheduled sessions</div></div>
+  </div>
+  <h2>What you can do</h2>
+  <ul class="links">
+    <li><a href="{{ url_for('pages.users_page') }}">Users<small>Create, edit and delete accounts</small></a></li>
+    <li><a href="{{ url_for('pages.requests_page') }}">Requests<small>Every tutoring request and its matches</small></a></li>
+    <li><a href="{{ url_for('pages.sessions_page') }}">Sessions<small>The full session log</small></a></li>
+    <li><a href="{{ url_for('pages.reports_page') }}">Hours report<small>Service hours, chart, certificates, CSV</small></a></li>
+    <li><a href="{{ url_for('pages.pipeline_page') }}">Pipeline<small>Import requests from a CSV file</small></a></li>
+    <li><a href="{{ url_for('pages.architecture') }}">Architecture<small>How the system fits together</small></a></li>
+  </ul>
+
+{% elif me.role == 'tutor' %}
+  <div class="tiles">
+    <div class="tile"><div class="value">{{ stats.hours | hours }}</div><div class="label">Completed hours</div></div>
+    <div class="tile"><div class="value">{{ stats.scheduled }}</div><div class="label">Scheduled sessions</div></div>
+    <div class="tile"><div class="value">{{ stats.open_requests }}</div><div class="label">Open requests</div></div>
+    <div class="tile"><div class="value">{{ stats.slots }}</div><div class="label">Free times</div></div>
+  </div>
+  <h2>What you can do</h2>
+  <ul class="links">
+    <li><a href="{{ url_for('pages.availability_page') }}">Free times<small>The subjects and times you can tutor</small></a></li>
+    <li><a href="{{ url_for('pages.requests_page') }}">Open requests<small>Pick a request and book it</small></a></li>
+    <li><a href="{{ url_for('pages.sessions_page') }}">My sessions<small>Complete, edit or cancel sessions</small></a></li>
+    <li><a href="{{ url_for('pages.reports_page') }}">My hours<small>Completed service hours and certificate</small></a></li>
+    <li><a href="{{ url_for('pages.session_new') }}">Book a session<small>From a request or for a tutee</small></a></li>
+  </ul>
+
+{% else %}
+  <div class="tiles">
+    <div class="tile"><div class="value">{{ stats.pending }}</div><div class="label">Waiting for a tutor</div></div>
+    <div class="tile"><div class="value">{{ stats.matched }}</div><div class="label">Matched requests</div></div>
+    <div class="tile"><div class="value">{{ stats.scheduled }}</div><div class="label">Upcoming sessions</div></div>
+  </div>
+  <h2>What you can do</h2>
+  <ul class="links">
+    <li><a href="{{ url_for('pages.requests_page') }}">My requests<small>Ask for help and see matching tutors</small></a></li>
+    <li><a href="{{ url_for('pages.sessions_page') }}">My sessions<small>When and with whom</small></a></li>
+  </ul>
+{% endif %}
+{% endblock %}

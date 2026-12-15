@@ -1,0 +1,22 @@
+{# Tutoring-request form, shared by create and edit. #}
+<form class="stack" method="post">
+  <div>
+    <label for="subject">Subject</label>
+    <select id="subject" name="subject" required>
+      {% for s in SUBJECTS %}<option {% if form.subject == s %}selected{% endif %}>{{ s }}</option>{% endfor %}
+    </select>
+  </div>
+  <div>
+    <label for="date">Date</label>
+    <input id="date" name="date" type="date" value="{{ form.date or '' }}" required>
+  </div>
+  <div>
+    <label for="start_time">From</label>
+    <input id="start_time" name="start_time" type="time" value="{{ form.start_time or '' }}" required>
+  </div>
+  <div>
+    <label for="end_time">To</label>
+    <input id="end_time" name="end_time" type="time" value="{{ form.end_time or '' }}" required>
+  </div>
+  <div class="full"><button type="submit">{{ button }}</button></div>
+</form>
