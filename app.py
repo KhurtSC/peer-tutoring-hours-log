@@ -20,6 +20,8 @@ from models.errors import AppError
 from pages import pages
 from services import db
 
+MAX_REQUEST_BYTES = 2 * 1024 * 1024  # 2 MB: more than any form, JSON body or 1 MB CSV upload needs.
+
 
 def create_app(config=None):
     load_dotenv()  # Reads .env into environment variables (does not override real ones).
@@ -42,6 +44,9 @@ def create_app(config=None):
         # because http://127.0.0.1 has no HTTPS.
         SESSION_COOKIE_SECURE=os.environ.get("SESSION_COOKIE_SECURE") == "1",
         PERMANENT_SESSION_LIFETIME=SESSION_LIFETIME,  # A login lasts at most 8 hours.
+        # Largest request body Flask will read (JSON or upload). Bigger requests
+        # get 413 before any of our code runs, so nobody can fill the memory.
+        MAX_CONTENT_LENGTH=MAX_REQUEST_BYTES,
     )
     if config:
         app.config.update(config)

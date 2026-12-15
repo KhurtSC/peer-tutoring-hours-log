@@ -6,7 +6,9 @@ from models.errors import (
     AppError, ConflictError, NotFoundError, PermissionDeniedError, ScheduleConflictError,
     ValidationError,
 )
-from tests.base import ApiTestCase
+from tests.base import ApiTestCase  # Must come before importing app (it sets the test settings).
+
+from app import MAX_REQUEST_BYTES  # noqa: E402
 
 
 class ExceptionClassTests(unittest.TestCase):
@@ -75,6 +77,18 @@ class ErrorFormatTests(ApiTestCase):
             "tutee_id": self.other_tutee, "date": "2027-02-02",
             "start_time": "14:30", "end_time": "15:30"})
         self.assert_error(response, 409)
+
+    def test_too_large_body_is_413_json(self):
+        self.assertEqual(self.app.config["MAX_CONTENT_LENGTH"], MAX_REQUEST_BYTES)
+        too_big = "x" * (MAX_REQUEST_BYTES + 1)
+        response = self.client.post("/api/login", data=too_big, content_type="application/json")
+        self.assert_error(response, 413)
+
+    def test_body_at_the_limit_is_read(self):
+        # Boundary: exactly the limit is accepted (and then fails validation, 400).
+        at_limit = "x" * MAX_REQUEST_BYTES
+        response = self.client.post("/api/login", data=at_limit, content_type="application/json")
+        self.assert_error(response, 400)
 
     def test_unknown_api_url_is_404_json(self):
         self.assert_error(self.client.get("/api/does-not-exist"), 404)
