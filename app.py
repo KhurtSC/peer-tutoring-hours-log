@@ -15,6 +15,7 @@ from flask import Flask, jsonify, request
 from werkzeug.exceptions import HTTPException
 
 from api import api
+from auth import SESSION_LIFETIME
 from models.errors import AppError
 from pages import pages
 from services import db
@@ -37,6 +38,10 @@ def create_app(config=None):
         AUTO_SEED=os.environ.get("AUTO_SEED", "1") != "0",
         SESSION_COOKIE_HTTPONLY=True,   # JavaScript cannot read the login cookie.
         SESSION_COOKIE_SAMESITE="Lax",  # Other sites cannot send it with their forms.
+        # Send the cookie over HTTPS only. On for the live site; off locally,
+        # because http://127.0.0.1 has no HTTPS.
+        SESSION_COOKIE_SECURE=os.environ.get("SESSION_COOKIE_SECURE") == "1",
+        PERMANENT_SESSION_LIFETIME=SESSION_LIFETIME,  # A login lasts at most 8 hours.
     )
     if config:
         app.config.update(config)

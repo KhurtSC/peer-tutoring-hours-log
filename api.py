@@ -1,7 +1,8 @@
 """REST API under /api. Every response is JSON.
 
 Status codes: 200 read/update, 201 created, 204 deleted, 400 invalid input,
-401 not logged in, 403 not allowed, 404 not found, 409 conflict, 500 bug.
+401 not logged in, 403 not allowed, 404 not found, 409 conflict,
+429 too many failed logins, 500 bug.
 Errors are raised as exceptions (models/errors.py); app.py turns them into
 {"error": "message"}.
 
@@ -15,7 +16,7 @@ called `tutoring_request` here to avoid mixing the two up.
 from flask import Blueprint, abort, jsonify, request
 from werkzeug.security import generate_password_hash
 
-from auth import current_user, log_in, log_out, login_required, role_required
+from auth import authenticate, current_user, log_in, log_out, login_required, role_required
 from models.constants import REQUEST_STATUSES, ROLES, SESSION_STATUSES
 from models.errors import (
     ConflictError, NotFoundError, PermissionDeniedError, ScheduleConflictError, ValidationError,
@@ -71,17 +72,17 @@ def _session_json(row):
 @api.post("/login")
 def login():
     data = _json_body()
-    email = data.get("email")
+    username = data.get("username")
     password = data.get("password")
-    if not isinstance(email, str) or not isinstance(password, str) or not email or not password:
-        raise ValidationError("email and password are required.")
+    if not isinstance(username, str) or not isinstance(password, str) \
+            or not username.strip() or not password:
+        raise ValidationError("username and password are required.")
 
-    row = db.get_user_by_email(email)
-    user = User.from_row(row) if row else None
-    # Same message for unknown email and wrong password, so nobody can use the
-    # login form to find out which emails are registered.
-    if user is None or not user.check_password(password):
-        abort(401, description="Invalid email or password.")
+    user = authenticate(username, password)  # 429 if this username is locked out
+    # Same message for unknown username and wrong password, so nobody can use
+    # the login form to find out which usernames exist.
+    if user is None:
+        abort(401, description="Invalid username or password.")
 
     log_in(user)
     return jsonify({"user": user.to_dict(), "dashboard": user.dashboard_name()})
@@ -95,10 +96,14 @@ def logout():
 
 # ---------------------------------------------------------------- users (coordinator)
 
-def _check_email_free(email, user_id=None):
-    existing = db.get_user_by_email(email)
+def _check_unique(cleaned, user_id=None):
+    """409 if another user already has this username or email."""
+    existing = db.get_user_by_username(cleaned["username"])
     if existing and existing["id"] != user_id:
-        raise ConflictError(f"The email {email} is already registered.")
+        raise ConflictError(f"The username {cleaned['username']} is already taken.")
+    existing = db.get_user_by_email(cleaned["email"])
+    if existing and existing["id"] != user_id:
+        raise ConflictError(f"The email {cleaned['email']} is already registered.")
 
 
 @api.get("/users")
@@ -114,7 +119,7 @@ def list_users():
 @role_required("coordinator")
 def create_user():
     cleaned = validate_user(_json_body(), password_required=True)
-    _check_email_free(cleaned["email"])
+    _check_unique(cleaned)
     cleaned["password_hash"] = generate_password_hash(cleaned.pop("password"))
     new_id = db.add_user(cleaned)
     return jsonify(User.from_row(db.get_user(new_id)).to_dict()), 201
@@ -135,7 +140,7 @@ def update_user(user_id):
     if cleaned["role"] != existing["role"]:
         # A tutor's availability and sessions would no longer make sense.
         raise ValidationError("A user's role cannot be changed. Create a new user instead.")
-    _check_email_free(cleaned["email"], user_id)
+    _check_unique(cleaned, user_id)
     if "password" in cleaned:
         cleaned["password_hash"] = generate_password_hash(cleaned.pop("password"))
     db.update_user(user_id, cleaned)
