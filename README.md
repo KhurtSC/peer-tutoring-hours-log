@@ -9,7 +9,7 @@ ELEC4-B, SY 2026-2027, 1st semester.
 **Live URL:** https://peer-tutoring-hours-log.onrender.com/
 
 > The free host sleeps when nobody uses it, so the first visit can take about a minute.
-> The login page is not built yet (Member 3); until then, log in through the API (section 8).
+> Log in with one of the test accounts in section 12.
 
 ## 2. Problem, objectives and users
 
@@ -38,6 +38,27 @@ each other, and tutors' service hours are recorded on paper.
 - Session log with hours, service-hours summary, chart, export and certificate list
 - Add, view, edit and delete profiles, requests and sessions
 - Philippine holiday check (Nager.Date) and pages that work on a phone
+- Week calendars, laid out like Google Calendar, for picking times instead of typing them: requests, booking and editing sessions, and free times
+- Optional Google Calendar sync: booked sessions are added to, updated in and removed from the tutor's and tutee's Google Calendars
+- Light and dark themes (follows the device, with a switch in the top bar)
+
+**Pages by role** (`pages.py`, `templates/`):
+
+| Page | Path | Who | What it does |
+| --- | --- | --- | --- |
+| Login | `/login` | Everyone | Username and password, with the lockout message after 5 wrong tries |
+| Dashboard | `/` | Everyone | Numbers and shortcuts for the role |
+| Users | `/users` | Coordinator | Create, edit and delete accounts |
+| Free times | `/availability` | Tutor | Add, edit and delete free times on a weekly calendar |
+| Requests | `/requests` | Everyone | Tutees ask for tutoring on a week calendar; tutors see open requests; coordinators see all; matching tutors at `/requests/<id>` |
+| Sessions | `/sessions` | Everyone | Session log with status filter; tutors book (`/sessions/new`), edit, complete, cancel and delete |
+| Hours | `/reports` | Coordinator, Tutor | Hours per tutor, chart (`/reports/chart.png`), CSV export (`/reports/hours.csv`) and certificate list |
+| Calendar | `/calendar` | Everyone | Connect or disconnect Google Calendar (reached from the "Connect Google Calendar" links) |
+| Pipeline | `/pipeline` | Coordinator | See below |
+| Architecture | `/architecture` | Everyone | The system architecture page |
+
+Booking from a page uses the same rules as the API (`services/booking.py`), so
+a clash, a holiday or a wrong tutee is refused the same way in both.
 
 **Pipeline page** (`/pipeline`, coordinator): the diagram, a form to run the
 pipeline or upload a CSV, the last run per stage, and every rejected row with its reason.
@@ -46,7 +67,17 @@ pipeline or upload a CSV, the last run per stage, and every rejected row with it
 | --- | --- |
 | ![Pipeline page on a desktop](docs/screenshots/pipeline-desktop.png) | ![Pipeline page on a phone](docs/screenshots/pipeline-phone.png) |
 
-> TODO (Member 3): screenshots of the login page, dashboards, forms, sessions and hours report.
+**Main pages** (all screenshots: [`ai-slop/main-screen/after/`](ai-slop/main-screen/after/)):
+
+| Page | Desktop | Phone |
+| --- | --- | --- |
+| Login | ![Login on a desktop](ai-slop/main-screen/after/after-login-desktop-light.png) | ![Login on a phone](ai-slop/main-screen/after/after-login-phone-light.png) |
+| Coordinator dashboard | ![Coordinator dashboard on a desktop](ai-slop/main-screen/after/after-dashboard-coordinator-desktop-light.png) | ![Coordinator dashboard on a phone](ai-slop/main-screen/after/after-dashboard-coordinator-phone-light.png) |
+| Tutee requests (week calendar) | ![Requests on a desktop](ai-slop/main-screen/after/after-requests-tutee-desktop-light.png) | ![Requests on a phone](ai-slop/main-screen/after/after-requests-tutee-phone-light.png) |
+| Tutor: book a session | ![Book a session on a desktop](ai-slop/main-screen/after/after-book-session-desktop-light.png) | ![Book a session on a phone](ai-slop/main-screen/after/after-book-session-phone-light.png) |
+| Tutor: free times | ![Free times on a desktop](ai-slop/main-screen/after/after-free-times-desktop-light.png) | ![Free times on a phone](ai-slop/main-screen/after/after-free-times-phone-light.png) |
+| Sessions | ![Sessions on a desktop](ai-slop/main-screen/after/after-sessions-coordinator-desktop-light.png) | ![Sessions on a phone](ai-slop/main-screen/after/after-sessions-coordinator-phone-light.png) |
+| Hours report | ![Hours report on a desktop](ai-slop/main-screen/after/after-hours-report-desktop-light.png) | ![Hours report on a phone](ai-slop/main-screen/after/after-hours-report-phone-light.png) |
 
 ## 4. Tech stack and installed modules
 
@@ -55,7 +86,7 @@ pipeline or upload a CSV, the last run per stage, and every rejected row with it
 | Language | Python 3.13 (`.python-version`; 3.11 or newer works) |
 | Framework | Flask 3.1 |
 | Database | SQLite (built-in `sqlite3`) |
-| Frontend | Jinja2 templates, plain HTML and CSS, Mermaid (from its CDN) for the pipeline diagram |
+| Frontend | Jinja2 templates, plain HTML, CSS and JavaScript (week calendar, theme switch, delete confirmation), Mermaid (from its CDN) for the pipeline diagram |
 | Charts | Matplotlib |
 | External API calls | requests |
 | Settings | python-dotenv |
@@ -90,11 +121,12 @@ flowchart TB
     U["Coordinator, Tutor, Tutee<br>(browser or phone)"] -- HTTPS --> R["Render<br>gunicorn"]
     R --> P["Flask pages<br>pages.py + templates"]
     R --> A["REST API<br>api.py, JSON"]
-    P --> S["Services<br>matching, validation, holidays"]
+    P --> S["Services<br>booking, matching, validation,<br>holidays, reports, google_sync"]
     A --> S
     PL["Pipeline<br>python -m pipeline.run"] --> S
-    S -- SQL with ? placeholders --> D[("SQLite<br>5 tables")]
+    S -- SQL with ? placeholders --> D[("SQLite<br>7 tables")]
     S -- HTTPS, cached --> N["Nager.Date<br>PH holidays"]
+    S -- HTTPS, OAuth 2.0, optional --> G["Google Calendar API<br>session events"]
 ```
 
 ## 6. Pipeline diagram and stages
@@ -161,9 +193,28 @@ Running it again saves nothing new, because Clean rejects repeated requests.
 | Access modifiers | `models/user.py`; `models/session.py`; `pipeline/stages.py`; `services/matching.py` | `_role` (protected), `__password_hash` (private); `_start_minutes`; protected `_rejected`, `_request`, `_slots` |
 | Inheritance | `models/user.py`; `models/errors.py`; `pipeline/stages.py`; `services/matching.py` | `Coordinator`, `Tutor`, `Tutee` extend `User`; `ScheduleConflictError` extends `ConflictError`; six stages extend `Stage`; `FreeTimeRule` and `NoClashRule` extend `MatchRule` |
 | Polymorphism | `models/user.py`; `api.py`; `pipeline/run.py`; `services/matching.py` | `dashboard_name`, `can_view_request`, `can_view_session` overridden per role and used in `list_requests`, `list_sessions`; `run_pipeline` calls `stage.run()` on every stage; `find_matches` calls `rule.allowed_tutors()` on every rule |
-| Git and GitHub | repository | feature branch `feature/backend-data-deploy`, pull request; feature branch `feature/pipeline-matching`, pull request |
+| Git and GitHub | repository | feature branch `feature/backend-data-deploy`, pull request; feature branch `feature/pipeline-matching`, pull request; feature branch `feature/pages-reports` |
 
-> TODO (Member 3): rows for the pages, hours report, chart, CSV export and holiday service.
+**Member 3 (pages, sessions, hours report, holiday service, Google Calendar):**
+
+| Topic | File | Function or place |
+| --- | --- | --- |
+| Variables and data types | `services/reports.py`; `services/google_sync.py` | `hours_by_tutor` (`count` int, `hours` float, `certificate` bool); `_access_token` (`expires_at` float seconds) |
+| Input | `pages.py` | `_form` reads every page form; `login` reads the username and password; `calendar_busy` reads `?start=` and `?days=` |
+| Arithmetic operators | `services/reports.py`; `services/google_sync.py` | `hours_by_tutor` (`+=` per session); `_access_token` (`time.time() + expires_in - EXPIRY_MARGIN_SECONDS`) |
+| Strings | `pages.py`; `services/reports.py` | `_safe_next` (`startswith`, only links inside the site); `report_csv` (f-string `:.2f`); clash messages in `_slot_picker_data` |
+| Selection (`if`/`elif`/`else`) | `pages.py`; `services/reports.py` | `index` (different numbers per role); `chart_png` (light or dark chart theme) |
+| `for` loop with `continue` | `services/reports.py`; `services/booking.py` | `hours_by_tutor` skips sessions that are not completed; `check_booking` skips cancelled sessions |
+| Lists | `services/reports.py`; `pages.py` | `certificate_list` (list comprehension); `sessions_page` (list comprehension with a role check) |
+| Dictionaries | `services/reports.py`; `services/booking.py`; `services/holidays.py` | `hours_by_tutor` (`{tutor_id: [sessions, hours]}`); `book_session` (dict comprehension of request defaults); `_cache` (`{year: set of dates}`) |
+| Sets | `services/holidays.py`; `services/google_sync.py` | `_fetch_year` returns a set of dates; `busy_times` leaves out the event ids in `db.get_calendar_event_ids` |
+| Sorting with a key | `services/reports.py` | `hours_by_tutor` (`lambda`: most hours first, then by name) |
+| Functions and modules | `pages.py`; `services/` | `page_role_required(*roles)` (a decorator that takes arguments); one module per job: `booking`, `holidays`, `reports`, `google_sync`, `calendar` |
+| Custom exceptions | `services/google_sync.py`; `pages.py` | `GoogleError` (constructor stores a message safe to show); pages catch `AppError` and show `.message` (`requests_page`, `session_new`) |
+| `try/except/else` | `pages.py`; `services/holidays.py` | `login` (`except TooManyRequests`, `else` logs in); `holidays_for_year` (several `except` blocks, most specific first, then `else` caches) |
+| File input and output | `services/reports.py`; `pages.py` | `report_csv` writes CSV with the `csv` module; `chart_png` writes a PNG with Matplotlib; `reports_csv` sends the CSV as a download |
+| Classes and polymorphism | `pages.py`; `models/user.py` | `requests_page` and `sessions_page` call `user.can_view_request` / `can_view_session`, overridden per role |
+| External APIs | `services/holidays.py`; `services/google_sync.py` | Nager.Date with timeout, cache and soft failure; Google Calendar with OAuth 2.0 |
 
 ## 8. REST API
 
@@ -240,9 +291,20 @@ with an uploaded CSV).
 | Name | Link | Used for | Key needed |
 | --- | --- | --- | --- |
 | Nager.Date | https://date.nager.at | Philippine public holidays, so no session is booked on one | No |
+| Google Calendar API | https://developers.google.com/calendar/api | Optional: copy booked sessions into the tutor's and tutee's Google Calendars, and show the user's own Google events on the week calendar | Yes: an OAuth client (`GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`); off when blank |
 
-> TODO (Member 3): the API version used (v3 ends on January 31, 2027), the
-> timeout, caching and what the user sees when the service is down.
+**Nager.Date** (`services/holidays.py`):
+- **Version:** v4 (`/api/v4/Holidays/PH/{year}`), because v3 is being retired. The address can be changed with `HOLIDAY_API_URL`.
+- **Timeout:** 5 seconds per call. Only holidays of type `Public` count.
+- **Caching:** each year is fetched once and kept in memory, so a page or booking does not wait for the service every time. After a failure, the service is not asked again for 5 minutes.
+- **When the service is down:** booking still works, the date is treated as a normal day, and the booking and request pages show "Holiday check unavailable; please make sure the date is not a holiday." The problem is logged.
+- In tests, the service is never called (`unittest.mock`).
+
+**Google Calendar** (`services/google_sync.py`; setup in [`docs/google-calendar.md`](docs/google-calendar.md)):
+- Each user connects their own Google account on the Calendar page (OAuth 2.0, the `calendar.events` permission only, with a `state` check against forged links).
+- Booking, editing, cancelling or deleting a session adds, updates or removes the event. The app's database stays the source of truth: a Google problem is logged and never blocks a booking.
+- Every call has a 5-second timeout. If a user removes the app's access in Google, the app disconnects them automatically.
+- Refresh tokens are stored in the database without encryption; on Render's free tier they are wiped with the rest of the data on restart.
 
 No payments: the system does not collect money.
 
@@ -309,6 +371,8 @@ On Render, `SECRET_KEY` is generated by Render and `SESSION_COOKIE_SECURE=1` is 
 | `requests` | id, tutee_id, subject, date, start_time, end_time, status |
 | `sessions` | id, request_id, tutor_id, tutee_id, date, start_time, end_time, status |
 | `pipeline_runs` | id, run_id, stage, status, records_in, records_out, errors, duration_ms, ran_at |
+| `google_tokens` | user_id, refresh_token, access_token, expires_at, connected_at (only for users who connected Google) |
+| `calendar_events` | session_id, user_id, event_id (which Google event belongs to which session) |
 
 Dates are `YYYY-MM-DD`, times are 24-hour `HH:MM`, days are `mon` to `sun`. Subjects: Math, Physics, Chemistry, Programming, English, Statistics.
 
@@ -348,8 +412,18 @@ and overridden ones (`Stage`, `MatchRule`, `User`, `Session`); every custom
 exception; every API endpoint with the Flask test client; login, roles and
 lockout; the seed script; and the Pipeline page.
 
-> TODO (all): after merging, run `python -m unittest discover -s tests -v > docs/test-results.txt 2>&1`
-> and add the screenshot here. Member 3 adds the page, hours, report and mocked holiday tests.
+Member 3's tests: every page for every role, including who may open what
+(`tests/test_pages.py`); the holiday service with the API mocked: holiday, normal day,
+timeout, connection error, bad reply and the cache (`tests/test_holidays.py`); the hours
+report, certificate threshold, chart and CSV (`tests/test_reports.py`); Google Calendar
+sync with Google mocked (`tests/test_google_sync.py`); and the week calendars and their
+JSON routes (`tests/test_request_picker.py`, `tests/test_calendar.py`).
+
+**Result:** 371 tests, all passing. Full output: [`docs/test-results.txt`](docs/test-results.txt), made with:
+
+```bash
+python -m unittest discover -s tests -v > docs/test-results.txt 2>&1
+```
 
 ## 14. Deployment and free-tier limits
 
@@ -394,8 +468,29 @@ matching tests were run on both versions (`python ai-slop/run_tests.py`):
 | Tests | None; fails 7 of 17 | Passes all 17, plus rule and recursion tests |
 | Documentation | Does not say which day format it expects | Docstrings, `docs/pipeline.md`, this README |
 
-> TODO (Member 3): main screen before and after (desktop and phone screenshots),
-> its comparison table, and a link to the Compare page.
+**Main screens (Member 3).** The first UI (before) and the reviewed UI
+(after) of the same pages: 11 pages, each on a desktop and a phone, in
+[`ai-slop/main-screen/before/`](ai-slop/main-screen/before/) and
+[`ai-slop/main-screen/after/`](ai-slop/main-screen/after/). They are taken with
+`ai-slop/main-screen/take_screenshots.js`.
+
+| Page | Before | After |
+| --- | --- | --- |
+| Tutee requests (desktop) | ![Requests before](ai-slop/main-screen/before/before-requests-tutee-desktop.png) | ![Requests after](ai-slop/main-screen/after/after-requests-tutee-desktop-light.png) |
+| Coordinator dashboard (phone) | ![Dashboard before](ai-slop/main-screen/before/before-dashboard-coordinator-phone.png) | ![Dashboard after](ai-slop/main-screen/after/after-dashboard-coordinator-phone-light.png) |
+
+| Row | Before | After |
+| --- | --- | --- |
+| Code structure | Shared layout and booking rules (`services/booking.py`) already in place; plain forms | Same structure, plus macros for the logo and tiles and one script (`static/slot_picker.js`) for every calendar |
+| Readability | Dark green theme only | Navy and gold theme with light and dark modes (follows the device, with a switch), clearer headings, status badges, a dashboard with icon tiles |
+| Validation | Dates and times typed into boxes; checked by the server | A week calendar picks the time and warns early (clashes, holidays, outside free time); the server still checks everything |
+| Error handling | Error messages shown on the form | Same, plus early warnings on the calendar before the form is sent |
+| Security | Deletes happened on one click | A confirmation dialog before every delete; role checks on every page (unchanged) |
+| Accessibility | Default-sized buttons and inputs | 44px touch targets, visible focus outline, labels on every field; without JavaScript the typed boxes stay |
+| Responsiveness | No phone-specific layout rules | Phone layout: stacked forms, full-width buttons, a 3-day calendar, scrollable tables |
+| Performance | Holidays cached per year (unchanged) | Same; Google Calendar calls have a 5-second timeout and never block a booking |
+| Tests | Page, holiday and report tests | Plus week calendar, Google sync and JSON route tests (371 in total) |
+| Documentation | README sections not yet written | This README, `docs/google-calendar.md`, docstrings |
 
 ## 16. AI usage disclosure
 
@@ -403,7 +498,9 @@ matching tests were run on both versions (`python ai-slop/run_tests.py`):
 | --- | --- | --- |
 | Member 1 | Claude (Anthropic) | Drafting the pipeline, validation, matching, Pipeline page and their tests, which were reviewed, run and tested; generating the unreviewed matching version in `ai-slop/` |
 
-> TODO (Members 2 and 3): add your rows.
+| Member 3 | Claude (Anthropic) | Drafting the pages, templates, styles, week calendars, booking service, holiday service, hours report, Google Calendar sync, their tests and this README's Member 3 sections, which were reviewed, run and tested; taking the before and after screenshots |
+
+> TODO (Member 2): add your row.
 
 ## 17. Contributors
 
@@ -411,4 +508,4 @@ matching tests were run on both versions (`python ai-slop/run_tests.py`):
 | --- | --- | --- | --- |
 | Member 1 | Khurt Calicdan | [@KhurtSC](https://github.com/KhurtSC) | Pipeline and Matching |
 | Member 2 | King Charles Arwin C. Volante | [@codew-kicha](https://github.com/codew-kicha) | Backend, Data and Deployment |
-| Member 3 | _name_ | _@username_ | Pages, Sessions and Reports |
+| Member 3 | Mark Allen Medrano | [@Aizz27](https://github.com/Aizz27) | Pages, Sessions and Reports |
