@@ -1,6 +1,6 @@
 # Handoff from Member 2 (Backend, Data and Deployment)
 
-For Members 1 and 3. Branch: `feature/backend-data-deploy`. All 189 tests pass
+For Members 1 and 3. Branch: `feature/backend-data-deploy`. All 218 tests pass
 (`python -m unittest discover -s tests -v`, saved in `docs/test-results.txt`).
 
 ---
@@ -13,7 +13,7 @@ For Members 1 and 3. Branch: `feature/backend-data-deploy`. All 189 tests pass
 | --- | --- |
 | `app.py` | `create_app()` plus the module-level `app` for `gunicorn app:app`. Loads `.env`, registers blueprints and JSON error handlers, creates tables, and auto-seeds an empty database |
 | `api.py` | The REST API under `/api` (blueprint `api`) |
-| `auth.py` | `log_in`, `log_out`, `current_user()`, and the decorators `login_required` (401) and `role_required(*roles)` (403) |
+| `auth.py` | `authenticate(username, password)` (with lockout), `log_in`, `log_out`, `current_user()`, and the decorators `login_required` (401) and `role_required(*roles)` (403) |
 | `pages.py` | Page blueprint for **Member 3**. It holds only a placeholder `/` and `/architecture` (mine) |
 | `models/errors.py` | Custom exceptions with status codes |
 | `models/constants.py` | Roles, days, subjects, statuses, date/time formats |
@@ -39,13 +39,22 @@ python -m unittest discover -s tests -v
 flask run                                           # http://127.0.0.1:5000
 ```
 
-### Test logins (password `tutoring123` for every sample account)
+### Test logins (log in with the **username**; password `PeerTutoring#2026` for every sample account)
 
-`coordinator1@example.com`, `tutor1@example.com`, `tutee1@example.com` (any number from 1 to 20).
+`coordinator1`, `tutor1`, `tutee1` (any number from 1 to 20).
+
+### Account security (applies to your forms too)
+
+- Logins use the **username**, not the email. Usernames: 3–30 characters, lowercase letters, digits, `.`, `_`, `-`, starting with a letter.
+- Passwords: 12–128 characters, with a lowercase letter, an uppercase letter, a digit and a symbol. Common passwords and passwords that contain the username are refused. Use `services.validation.validate_password` / `validate_user`; don't write your own rules.
+- 5 wrong passwords lock that username for 15 minutes (429). The login page must log in through `auth.authenticate(username, password)` so the lockout applies.
+- Sessions expire after 8 hours. The cookie is HTTPS-only on Render (`SESSION_COOKIE_SECURE=1`).
+- **An old local database must be deleted** (`data/tutoring.db`), because the `users` table gained a `username` column. It is recreated and reseeded on the next start.
 
 ### Live deploy notes
 
 - Not deployed yet. `render.yaml` is ready: on Render choose **New → Blueprint** and select the repo. Build: `pip install -r requirements.txt`. Start: `gunicorn app:app`. Render generates `SECRET_KEY`.
+- `render.yaml` also sets `SESSION_COOKIE_SECURE=1`. Optional: set `SEED_PASSWORD` there to keep the live sample accounts private (the README logins then use that password).
 - Render's free disk is wiped on restart, and auto-seed refills the database so the logins keep working. Demo changes vanish after a restart.
 - One gunicorn worker (`WEB_CONCURRENCY=1`) because SQLite and the first-start seed expect one writer.
 - gunicorn does not run on Windows. Use `flask run` locally. It works on Render (Linux).
@@ -58,7 +67,7 @@ flask run                                           # http://127.0.0.1:5000
 
 | Table | Fields |
 | --- | --- |
-| `users` | id, full_name, email (unique), password_hash, role |
+| `users` | id, username (unique, lowercase, used to log in), full_name, email (unique), password_hash, role |
 | `availability` | id, tutor_id, subject, day, start_time, end_time |
 | `requests` | id, tutee_id, subject, date, start_time, end_time, status |
 | `sessions` | id, request_id (nullable), tutor_id, tutee_id, date, start_time, end_time, status |
@@ -76,7 +85,7 @@ Each function opens and closes its own connection. Inside the Flask app it uses 
 | `get_connection()` | an open `sqlite3.Connection` (rows act like dicts, foreign keys on). Close it yourself |
 | `count_rows(table)` | int |
 | `get_users(role=None)` | list of user dicts (**includes `password_hash`**; never send it to a page, use `User.from_row(row).to_dict()`) |
-| `get_user(user_id)`, `get_user_by_email(email)` | dict or `None` |
+| `get_user(user_id)`, `get_user_by_username(username)`, `get_user_by_email(email)` | dict or `None` |
 | `add_user(data)` → new id; `update_user(id, data)` → bool; `delete_user(id)` → bool (cascades) | |
 | `get_availability(tutor_id=None)` | list of dicts |
 | `get_availability_slot(id)` | dict or `None` |
@@ -98,14 +107,14 @@ Each function opens and closes its own connection. Inside the Flask app it uses 
 | `ValidationError` | 400 |
 | `PermissionDeniedError` | 403 |
 | `NotFoundError` | 404 |
-| `ConflictError` (new: duplicate email, request already matched) | 409 |
+| `ConflictError` (new: duplicate username or email, request already matched) | 409 |
 | `ScheduleConflictError` (a subclass of `ConflictError`) | 409 |
 
-All inherit `AppError(message)`, which has `.message` and `.status_code`. Raise them anywhere in an API route and `app.py` returns `{"error": message}` with the right code. 401 comes from `abort(401)` in `login_required`. Unknown `/api` URLs (404), wrong methods (405) and crashes (500) are JSON too. Non-API pages get normal HTML error pages.
+All inherit `AppError(message)`, which has `.message` and `.status_code`. Raise them anywhere in an API route and `app.py` returns `{"error": message}` with the right code. 401 comes from `abort(401)` in `login_required`, and 429 from the login lockout. Unknown `/api` URLs (404), wrong methods (405) and crashes (500) are JSON too. Non-API pages get normal HTML error pages.
 
 ### Domain classes
 
-- `User.from_row(row)` gives a `Coordinator`, `Tutor` or `Tutee`. Methods: `check_password(raw)`, `to_dict()` (no hash), `can(action)` (inherited), and `dashboard_name()`, `can_view_request(row)`, `can_view_session(row)` (overridden per role).
+- `User.from_row(row)` gives a `Coordinator`, `Tutor` or `Tutee` (fields: `id`, `username`, `full_name`, `email`, `role`). Methods: `check_password(raw)`, `to_dict()` (no hash), `can(action)` (inherited), and `dashboard_name()`, `can_view_request(row)`, `can_view_session(row)` (overridden per role).
 - `Session.from_row(row)`: `duration_hours()` (exact float, 13:00–14:30 → 1.5), `duration_minutes()`, `to_dict()` (includes `duration_hours` rounded to 2 places).
 
 ---
@@ -168,9 +177,10 @@ All inherit `AppError(message)`, which has `.message` and `.status_code`. Raise 
 
 1. **CSV columns:** `tutee_email,subject,date,start_time,end_time`, OK? (Member 1)
 2. **Certificate threshold:** how many completed hours earn a certificate? Suggest a constant such as `REQUIRED_HOURS = 20` in `models/constants.py`. (Member 3, with the instructor's guide)
-3. **Demo password:** one shared demo-only password (`tutoring123`) is documented in the README. OK, or should each role differ?
+3. **Demo password:** one shared demo-only password (`PeerTutoring#2026`, which follows the password rules) is documented in the README so the panel can test the sample accounts. For the live site we can set a private `SEED_PASSWORD` instead. Which do we want?
 4. **Tutors can read pending requests.** The starter table says requests are "Tutee (own); coordinator can read", but a tutor has to see open requests to book one (`POST /api/sessions` with `request_id`). I let tutors read **pending** requests only. Keep it, or should the pipeline do all booking?
 5. **Subjects** are a fixed list of 6. Change it now if you need others, since validation and the seed depend on it.
-6. **`ConflictError` (409)** was added as the parent of `ScheduleConflictError`, for duplicate emails and already-matched requests. OK?
+6. **`ConflictError` (409)** was added as the parent of `ScheduleConflictError`, for duplicate usernames or emails and already-matched requests. OK?
 7. **`pipeline_runs.errors`** stores a count. Rejection reasons themselves could go to `data/processed/rejected.csv`. Member 1's choice.
 8. **Request status after a cancelled session:** I set it back to `pending` so it can be matched again. OK?
+9. **CSV tutee column:** logins now use usernames. Should the CSV use `tutee_username` instead of `tutee_email`? Both are unique, so either works. (Member 1)

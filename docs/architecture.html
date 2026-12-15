@@ -170,7 +170,7 @@
     <div class="layer-name">Backend<small>Flask, Python</small></div>
     <div class="cards">
       <div class="card"><strong>REST API</strong><span class="note"><code>api.py</code>: users, availability, requests, matches, sessions, last pipeline run</span><span class="badge live">Live</span></div>
-      <div class="card"><strong>Login and roles</strong><span class="note"><code>auth.py</code>: hashed passwords, 401/403 checks, ownership</span><span class="badge live">Live</span></div>
+      <div class="card"><strong>Login and roles</strong><span class="note"><code>auth.py</code>: username login, strong hashed passwords, lockout after 5 failed logins, 401/403 checks, ownership</span><span class="badge live">Live</span></div>
       <div class="card"><strong>Domain classes and errors</strong><span class="note"><code>models/</code>: User, Coordinator, Tutor, Tutee, Session; custom exceptions</span><span class="badge live">Live</span></div>
       <div class="card"><strong>Booking rules</strong><span class="note">No overlap for tutor or tutee (back-to-back allowed), no holidays</span><span class="badge live">Live</span></div>
       <div class="card"><strong>Request and availability validation</strong><span class="note"><code>pipeline/validate.py</code>: basic checks for now</span><span class="badge sim">Simulated</span></div>
@@ -258,7 +258,7 @@
     <div class="flow">
       <h3>Flow 1: Request, match and book a session</h3>
       <ol>
-        <li>Tutee logs in: <code>POST /api/login</code> checks the password hash.</li>
+        <li>Tutee logs in with a username: <code>POST /api/login</code> checks the password hash; 5 wrong passwords lock the username for 15 minutes.</li>
         <li>Tutee asks for help: <code>POST /api/requests</code>, checked by <code>validate_request</code>, saved as <em>pending</em>.</li>
         <li>Tutee views tutors: <code>GET /api/requests/&lt;id&gt;/matches</code> runs <code>find_matches</code> on subject and schedule.</li>
         <li>Tutor books: <code>POST /api/sessions</code> with the <code>request_id</code>.</li>

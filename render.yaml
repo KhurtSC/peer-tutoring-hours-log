@@ -13,5 +13,7 @@ services:
         generateValue: true     # Render creates a random secret; it never goes in Git.
       - key: DATABASE_PATH
         value: data/tutoring.db
+      - key: SESSION_COOKIE_SECURE
+        value: "1"              # The login cookie is only sent over HTTPS.
       - key: WEB_CONCURRENCY
         value: "1"              # One gunicorn worker: SQLite and the first-start seed expect one writer.

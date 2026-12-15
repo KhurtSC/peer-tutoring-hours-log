@@ -8,7 +8,7 @@ Member 1: copy each section below into the main README under the same number.
 
 All endpoints are under `/api`, take and return JSON, and use a login cookie set by `POST /api/login`.
 
-**Status codes:** 200 OK (read or update), 201 Created, 204 No Content (deleted), 400 invalid input or holiday, 401 not logged in or wrong password, 403 role or owner not allowed, 404 not found, 405 wrong method, 409 conflict (email taken, request already matched, double-booking), 500 server bug.
+**Status codes:** 200 OK (read or update), 201 Created, 204 No Content (deleted), 400 invalid input or holiday, 401 not logged in or wrong password, 403 role or owner not allowed, 404 not found, 405 wrong method, 409 conflict (username or email taken, request already matched, double-booking), 429 too many failed logins, 500 server bug.
 
 **Error format (every error):** `{"error": "message"}`
 
@@ -16,12 +16,12 @@ All endpoints are under `/api`, take and return JSON, and use a login cookie set
 
 | Method | Path | Description | Request body | Sample response | Role |
 | --- | --- | --- | --- | --- | --- |
-| POST | `/api/login` | Log in | `{"email": "tutor1@example.com", "password": "tutoring123"}` | 200 `{"user": {"id": 21, "full_name": "...", "email": "...", "role": "tutor"}, "dashboard": "Tutor Dashboard"}` | Everyone |
+| POST | `/api/login` | Log in with a username (not an email) | `{"username": "tutor1", "password": "PeerTutoring#2026"}` | 200 `{"user": {"id": 21, "username": "tutor1", "full_name": "...", "email": "...", "role": "tutor"}, "dashboard": "Tutor Dashboard"}`; 401 wrong username or password; 429 locked out | Everyone |
 | POST | `/api/logout` | Log out | none | 200 `{"message": "Logged out."}` | Everyone |
-| GET | `/api/users?role=tutor` | List users (role filter optional) | none | 200 `[{"id": 21, "full_name": "...", "email": "...", "role": "tutor"}]` | Coordinator |
-| POST | `/api/users` | Create a user | `{"full_name": "Nina Garcia", "email": "nina@example.com", "password": "atleast8", "role": "tutee"}` | 201 the new user (no password) | Coordinator |
+| GET | `/api/users?role=tutor` | List users (role filter optional) | none | 200 `[{"id": 21, "username": "tutor1", "full_name": "...", "email": "...", "role": "tutor"}]` | Coordinator |
+| POST | `/api/users` | Create a user (password must follow the rules below) | `{"username": "nina.garcia", "full_name": "Nina Garcia", "email": "nina@example.com", "password": "Strong#Pass2026", "role": "tutee"}` | 201 the new user (no password); 409 username or email taken | Coordinator |
 | GET | `/api/users/<id>` | One user | none | 200 user | Coordinator |
-| PUT | `/api/users/<id>` | Edit name, email or password (role cannot change) | `{"full_name": "Nina G. Garcia"}` | 200 user | Coordinator |
+| PUT | `/api/users/<id>` | Edit username, name, email or password (role cannot change) | `{"full_name": "Nina G. Garcia"}` | 200 user | Coordinator |
 | DELETE | `/api/users/<id>` | Delete a user and their records (not yourself) | none | 204 | Coordinator |
 | GET | `/api/availability?tutor_id=21` | List free times | none | 200 `[{"id": 1, "tutor_id": 21, "subject": "Physics", "day": "tue", "start_time": "13:00", "end_time": "17:00"}]` | Any logged-in user |
 | POST | `/api/availability` | Add a free time for yourself | `{"subject": "Math", "day": "wed", "start_time": "08:00", "end_time": "12:00"}` | 201 the new slot | Tutor |
@@ -40,6 +40,14 @@ All endpoints are under `/api`, take and return JSON, and use a login cookie set
 | PUT | `/api/sessions/<id>` | Move, complete or cancel your session | `{"status": "completed"}` | 200 session | Tutor (own) |
 | DELETE | `/api/sessions/<id>` | Delete your session | none | 204 | Tutor (own) |
 | GET | `/api/pipeline/last-run` | Every stage of the latest pipeline run | none | 200 `{"run_id": "seed-sample", "stages": [{"stage": "acquire", "status": "done", "records_in": 27, "records_out": 27, "errors": 0, "duration_ms": 1.0, "ran_at": "..."}]}` | Coordinator |
+
+**Account security:**
+- **Log in with a username**, not an email. Usernames are 3–30 characters (lowercase letters, digits, `.`, `_`, `-`) and start with a letter. They are stored in lowercase, so `Tutor1` and `tutor1` are the same account.
+- **Password rules** (checked on every create and password change): 12–128 characters, with at least one lowercase letter, one uppercase letter, one digit and one symbol. A well-known password is refused, and so is a password that contains the username.
+- Passwords are stored only as salted hashes (`werkzeug.security`, scrypt). The hash never leaves the `User` class or appears in any response.
+- **Lockout:** after 5 wrong passwords for a username, that username is locked for 15 minutes (429). A correct login resets the count.
+- Wrong username and wrong password get the same message and take the same time, so the login cannot reveal which usernames exist.
+- The login cookie is signed, HTTP-only and SameSite=Lax. On the live site it is sent over HTTPS only (`SESSION_COOKIE_SECURE=1`). A login expires after 8 hours, and logging in starts a fresh session.
 
 **Booking rules (`POST`/`PUT /api/sessions`):**
 - The tutor is always the logged-in tutor. The tutee must be a real tutee.
@@ -98,8 +106,10 @@ Kept in `.env`, which is never committed. `.env.example` lists them with blank v
 | `DATABASE_PATH` | No | Where the SQLite file is | `data/tutoring.db` |
 | `FLASK_DEBUG` | No | `1` turns on debug mode locally. Never on in production | Off |
 | `AUTO_SEED` | No | `0` stops sample data from loading into an empty database | On |
+| `SEED_PASSWORD` | No | Password for the sample accounts instead of the documented demo password. Must follow the password rules | `PeerTutoring#2026` |
+| `SESSION_COOKIE_SECURE` | Yes in production | `1` sends the login cookie over HTTPS only. Leave blank locally (no HTTPS on 127.0.0.1) | Off |
 
-On Render, `SECRET_KEY` is generated by Render (see `render.yaml`), so no secret is ever written into the repository.
+On Render, `SECRET_KEY` is generated by Render and `SESSION_COOKIE_SECURE=1` is set (see `render.yaml`), so no secret is ever written into the repository.
 
 ---
 
@@ -109,7 +119,7 @@ On Render, `SECRET_KEY` is generated by Render (see `render.yaml`), so no secret
 
 | Table | Fields |
 | --- | --- |
-| `users` | id, full_name, email (unique), password_hash, role |
+| `users` | id, username (unique, used to log in), full_name, email (unique), password_hash, role |
 | `availability` | id, tutor_id, subject, day, start_time, end_time |
 | `requests` | id, tutee_id, subject, date, start_time, end_time, status |
 | `sessions` | id, request_id, tutor_id, tutee_id, date, start_time, end_time, status |
@@ -127,19 +137,19 @@ Dates are `YYYY-MM-DD`, times are 24-hour `HH:MM`, days are `mon` to `sun`. Subj
 | sessions | 24 (completed in November 2026, scheduled in January 2027, two cancelled), with no double-booking and no holidays |
 | pipeline_runs | 6 (one sample run, `seed-sample`) |
 
-All names are made up and all emails use `example.com`. Passwords are stored only as hashes (`werkzeug.security`).
+All names are made up and all emails use `example.com`. Usernames are `coordinator1`–`coordinator20`, `tutor1`–`tutor20` and `tutee1`–`tutee20`. Passwords are stored only as hashes (`werkzeug.security`).
 
 `data/raw/requests.csv` holds 22 valid request rows and 5 bad ones for the pipeline (columns `tutee_email,subject,date,start_time,end_time`).
 
-**Test logins** (demo-only password, the same for every sample account):
+**Test logins** (demo-only password, the same for every sample account; it follows the password rules):
 
-| Role | Email | Password |
+| Role | Username | Password |
 | --- | --- | --- |
-| Coordinator | `coordinator1@example.com` | `tutoring123` |
-| Tutor | `tutor1@example.com` | `tutoring123` |
-| Tutee | `tutee1@example.com` | `tutoring123` |
+| Coordinator | `coordinator1` | `PeerTutoring#2026` |
+| Tutor | `tutor1` | `PeerTutoring#2026` |
+| Tutee | `tutee1` | `PeerTutoring#2026` |
 
-Any number from 1 to 20 works (for example `tutor7@example.com`).
+Any number from 1 to 20 works (for example `tutor7`). This password is public on purpose so the panel can test the sample accounts. It protects only made-up data. To use a private one, set `SEED_PASSWORD` before the database is first created.
 
 ---
 
@@ -150,7 +160,7 @@ Any number from 1 to 20 works (for example `tutor7@example.com`).
 1. On Render: **New → Blueprint**, pick this GitHub repository, and apply. Or create a **Web Service** by hand with these settings:
    - Build command: `pip install -r requirements.txt`
    - Start command: `gunicorn app:app`
-   - Environment: `SECRET_KEY` (a long random value), `DATABASE_PATH=data/tutoring.db`, `WEB_CONCURRENCY=1`
+   - Environment: `SECRET_KEY` (a long random value), `DATABASE_PATH=data/tutoring.db`, `WEB_CONCURRENCY=1`, `SESSION_COOKIE_SECURE=1`
 2. Python version comes from `.python-version` (3.13).
 3. Each push to `main` deploys again.
 4. On start the app creates the tables and, if the database is empty, loads the sample data, so the test logins always work.
@@ -179,7 +189,7 @@ Live URL: _add here after the first deploy_ (also in the repository About box an
 | `for` loop with `continue` | `api.py`; `services/db.py` | `_check_booking`; `_select` |
 | `while` loop | `scripts/seed.py` | `_seed_users` |
 | `break` | `services/validation.py` | `clean_subject` |
-| Lists | `services/db.py` | `_fetch_all`, `_select` |
+| Lists | `services/db.py`; `services/validation.py` | `_fetch_all`, `_select`; `validate_password` (`missing` list) |
 | Tuples | `models/constants.py`; `services/validation.py` | `ROLES`, `DAYS`, field tuples in `db.py`; `clean_time_range` returns a tuple |
 | Dictionaries | `models/user.py`; `api.py`; `scripts/seed.py` | `User.from_row`; `create_session` (dict comprehension); `_seed_users` (tuple keys) |
 | Sets | `models/user.py`; `api.py`; `scripts/seed.py` | `ALLOWED_ACTIONS` (frozenset); `TUTEE_REQUEST_STATUSES`; `CANCELLED_SESSIONS` |
