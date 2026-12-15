@@ -8,7 +8,7 @@ Member 1: copy each section below into the main README under the same number.
 
 All endpoints are under `/api`, take and return JSON, and use a login cookie set by `POST /api/login`.
 
-**Status codes:** 200 OK (read or update), 201 Created, 204 No Content (deleted), 400 invalid input or holiday, 401 not logged in or wrong password, 403 role or owner not allowed, 404 not found, 405 wrong method, 409 conflict (username or email taken, request already matched, double-booking), 429 too many failed logins, 500 server bug.
+**Status codes:** 200 OK (read or update), 201 Created, 204 No Content (deleted), 400 invalid input or holiday, 401 not logged in or wrong password, 403 role or owner not allowed, 404 not found, 405 wrong method, 409 conflict (username or email taken, request already matched, double-booking), 413 request body larger than 2 MB, 429 too many failed logins, 500 server bug.
 
 **Error format (every error):** `{"error": "message"}`
 
@@ -33,7 +33,7 @@ All endpoints are under `/api`, take and return JSON, and use a login cookie set
 | GET | `/api/requests/<id>` | One request | none | 200 request | Owner tutee, tutor (if pending), coordinator |
 | PUT | `/api/requests/<id>` | Edit or cancel your request (status may only be `pending` or `cancelled`) | `{"status": "cancelled"}` | 200 request | Tutee (own) |
 | DELETE | `/api/requests/<id>` | Delete your request | none | 204 | Tutee (own) |
-| GET | `/api/requests/<id>/matches` | Tutors who fit the subject and schedule | none | 200 `[{"tutor_id": 21, "date": "2027-02-02", "start_time": "14:00", "end_time": "15:00"}]` | Tutee (own), coordinator |
+| GET | `/api/requests/<id>/matches` | Tutors who fit the subject and schedule; an empty list on a Philippine holiday (no booking is possible then) | none | 200 `[{"tutor_id": 21, "date": "2027-02-02", "start_time": "14:00", "end_time": "15:00"}]` | Tutee (own), coordinator |
 | GET | `/api/sessions?status=completed` | List sessions (each role sees only what it may) | none | 200 `[{"id": 1, "request_id": 1, "tutor_id": 21, "tutee_id": 41, "date": "2026-11-10", "start_time": "13:00", "end_time": "14:00", "status": "completed", "duration_hours": 1.0}]` | Logged in |
 | POST | `/api/sessions` | Book a session, from a request or directly | `{"request_id": 25}` or `{"tutee_id": 41, "date": "2027-02-02", "start_time": "14:00", "end_time": "15:00"}` | 201 the new session; 409 on a clash; 400 on a holiday | Tutor |
 | GET | `/api/sessions/<id>` | One session | none | 200 session | Own tutor, own tutee, coordinator |
