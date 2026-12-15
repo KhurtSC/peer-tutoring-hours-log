@@ -82,6 +82,9 @@
             </tbody>
           </table>
         </div>
+      {% elif stages | sum(attribute='errors') %}
+        <p>The reasons for this run were not saved (the sample run from the seed data has none).
+          Run the pipeline to see each rejected row with its reason.</p>
       {% else %}
         <p>No rows were rejected in this run.</p>
       {% endif %}

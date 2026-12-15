@@ -3,6 +3,7 @@
 import io
 import os
 
+from services import db
 from tests.base import ApiTestCase
 
 GOOD_ROW = "2027-02-02,14:00,15:00"
@@ -39,6 +40,15 @@ class PipelinePageTests(ApiTestCase):
         for stage in ("Acquire", "Validate", "Clean", "Process", "Store", "Serve"):
             self.assertIn(stage, html)
         self.assertIn("No tutee has the email ghost@example.com.", html)
+
+    def test_sample_run_without_saved_reasons(self):
+        # Like the seed's sample run: the log counts rejected rows, but rejected.csv has none.
+        self.run_db(db.add_pipeline_run, {"run_id": "seed-sample", "stage": "validate", "status": "done",
+                                          "records_in": 27, "records_out": 22, "errors": 5,
+                                          "duration_ms": 1.0, "ran_at": "2026-12-01T09:00:00"})
+        html = self.page()
+        self.assertIn("The reasons for this run were not saved", html)
+        self.assertNotIn("No rows were rejected", html)
 
     def test_wrong_columns_show_where_it_stopped(self):
         self.upload("name,subject\nAna,Math\n")
