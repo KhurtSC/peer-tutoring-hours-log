@@ -148,7 +148,7 @@
   <div class="layer" style="--layer-color: var(--hosting)">
     <div class="layer-name">Hosting<small>free tier</small></div>
     <div class="cards">
-      <div class="card"><strong>Render web service</strong><span class="note"><code>gunicorn app:app</code>, Python 3.13. Sleeps when idle; disk is wiped on restart</span><span class="badge planned">Planned</span></div>
+      <div class="card"><strong>Render web service</strong><span class="note"><code>gunicorn app:app</code>, Python 3.13, at peer-tutoring-hours-log.onrender.com. Sleeps when idle; disk is wiped on restart</span><span class="badge live">Live</span></div>
       <div class="card"><strong>GitHub repository</strong><span class="note">Source code, feature branches, reviewed pull requests</span><span class="badge live">Live</span></div>
     </div>
   </div>
@@ -222,7 +222,7 @@
     <li><strong>Flask → SQLite:</strong> <code>services/db.py</code>, parameterized SQL, foreign keys switched on</li>
     <li><strong>Pipeline → <code>data/raw/</code>:</strong> reads CSV rows; writes one <code>pipeline_runs</code> row per stage</li>
     <li><strong>Backend → Nager.Date:</strong> HTTPS GET for Philippine holidays (planned; fixed list for now)</li>
-    <li><strong>GitHub → Render:</strong> each push to <code>main</code> triggers a new build and deploy (planned)</li>
+    <li><strong>GitHub → Render:</strong> each push to <code>main</code> triggers a new build and deploy</li>
   </ul>
 </section>
 
@@ -232,9 +232,9 @@
     <li><strong>1. Feature branch</strong><span class="note">Each member commits from their own account</span><span class="badge live">Live</span></li>
     <li><strong>2. Pull request</strong><span class="note">Reviewed by another member; tests must pass</span><span class="badge live">Live</span></li>
     <li><strong>3. Merge to main</strong><span class="note">GitHub</span><span class="badge live">Live</span></li>
-    <li><strong>4. Render build</strong><span class="note"><code>pip install -r requirements.txt</code></span><span class="badge planned">Planned</span></li>
-    <li><strong>5. Start</strong><span class="note"><code>gunicorn app:app</code>; creates tables and loads sample data if empty</span><span class="badge planned">Planned</span></li>
-    <li><strong>6. Live URL</strong><span class="note">Open a few minutes early: the free host sleeps</span><span class="badge planned">Planned</span></li>
+    <li><strong>4. Render build</strong><span class="note"><code>pip install -r requirements.txt</code></span><span class="badge live">Live</span></li>
+    <li><strong>5. Start</strong><span class="note"><code>gunicorn app:app</code>; creates tables and loads sample data if empty</span><span class="badge live">Live</span></li>
+    <li><strong>6. Live URL</strong><span class="note">peer-tutoring-hours-log.onrender.com. Open a few minutes early: the free host sleeps</span><span class="badge live">Live</span></li>
   </ol>
 </section>
 

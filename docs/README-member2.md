@@ -170,7 +170,7 @@ Any number from 1 to 20 works (for example `tutor7`). This password is public on
 - The disk is **not permanent**. The SQLite file is wiped on every restart or deploy, and the app then reloads the sample data. Anything added during a demo disappears after a restart. That is fine for this project, but a real system would need a persistent disk or a hosted database.
 - A limited number of free instance hours per month, and one small instance, which is why only one gunicorn worker runs.
 
-Live URL: _add here after the first deploy_ (also in the repository About box and the sign-up sheet).
+**Live URL:** https://peer-tutoring-hours-log.onrender.com/ (also add it to the repository About box and the Remarks column of the sign-up sheet).
 
 ---
 
