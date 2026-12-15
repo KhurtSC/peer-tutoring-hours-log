@@ -11,12 +11,14 @@ import re
 from datetime import datetime
 
 from models.constants import (
-    DATE_FORMAT, MIN_PASSWORD_LENGTH, ROLES, SESSION_STATUSES, SUBJECTS, TIME_FORMAT,
+    COMMON_PASSWORDS, DATE_FORMAT, MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH, ROLES,
+    SESSION_STATUSES, SUBJECTS, TIME_FORMAT, USERNAME_PATTERN,
 )
 from models.errors import ValidationError
 
 # A simple email shape check: something@something.something, with no spaces.
 EMAIL_PATTERN = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+USERNAME_REGEX = re.compile(USERNAME_PATTERN)
 
 
 # ---------------------------------------------------------------- shared helpers
@@ -95,9 +97,54 @@ def clean_subject(value):
 
 # ---------------------------------------------------------------- users
 
+def validate_username(value):
+    """Usernames are stored in lowercase, so 'Tutor7' and 'tutor7' are the same account."""
+    username = value.strip().lower() if isinstance(value, str) else ""
+    if not username:
+        raise ValidationError("username is required.")
+    if not USERNAME_REGEX.match(username):
+        raise ValidationError("username must be 3-30 characters: lowercase letters, digits, "
+                              "dot, dash or underscore, starting with a letter.")
+    return username
+
+
+def validate_password(password, username=""):
+    """Return the password if it is strong enough, otherwise raise ValidationError.
+
+    Rules: 12-128 characters, at least one lowercase letter, one uppercase
+    letter, one digit and one symbol, not a well-known password, and not
+    containing the username.
+    """
+    if not isinstance(password, str) or len(password) < MIN_PASSWORD_LENGTH:
+        raise ValidationError(f"password must be at least {MIN_PASSWORD_LENGTH} characters.")
+    if len(password) > MAX_PASSWORD_LENGTH:
+        raise ValidationError(f"password must be at most {MAX_PASSWORD_LENGTH} characters.")
+
+    # Course topic: lists, strings (str methods), loops (any() runs a loop for us)
+    missing = []
+    if not any(char.islower() for char in password):
+        missing.append("a lowercase letter")
+    if not any(char.isupper() for char in password):
+        missing.append("an uppercase letter")
+    if not any(char.isdigit() for char in password):
+        missing.append("a digit")
+    if not any(not char.isalnum() for char in password):
+        missing.append("a symbol such as ! # or @")
+    if missing:
+        raise ValidationError("password must contain " + ", ".join(missing) + ".")
+
+    if password.lower() in COMMON_PASSWORDS:
+        raise ValidationError("password is too common. Please choose another one.")
+    if username and username.lower() in password.lower():
+        raise ValidationError("password must not contain the username.")
+    return password
+
+
 def validate_user(data, password_required=True):
     """Clean a user from a POST (password required) or PUT (password optional).
-    Returns a dict with full_name, email, role and, if given, password."""
+    Returns a dict with username, full_name, email, role and, if given, password."""
+    username = validate_username(data.get("username"))
+
     full_name = require_text(data, "full_name")
     if len(full_name) < 2:
         raise ValidationError("full_name must be at least 2 characters.")
@@ -110,16 +157,14 @@ def validate_user(data, password_required=True):
     if role not in ROLES:
         raise ValidationError(f"role must be one of: {', '.join(ROLES)}.")
 
-    cleaned = {"full_name": full_name, "email": email, "role": role}
+    cleaned = {"username": username, "full_name": full_name, "email": email, "role": role}
 
     password = data.get("password")
     if password is None or password == "":
         if password_required:
             raise ValidationError("password is required.")
-    elif not isinstance(password, str) or len(password) < MIN_PASSWORD_LENGTH:
-        raise ValidationError(f"password must be at least {MIN_PASSWORD_LENGTH} characters.")
     else:
-        cleaned["password"] = password
+        cleaned["password"] = validate_password(password, username)
     return cleaned
 
 

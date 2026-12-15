@@ -16,8 +16,9 @@ class User:
     # Course topic: sets (frozenset is a set that cannot be changed)
     ALLOWED_ACTIONS = frozenset()
 
-    def __init__(self, user_id, full_name, email, role, password_hash=""):
+    def __init__(self, user_id, username, full_name, email, role, password_hash=""):
         self.id = user_id                      # public: anyone may read it
+        self.username = username               # used to log in
         self.full_name = full_name
         self.email = email
         self._role = role                      # protected (one underscore): for this class and subclasses
@@ -39,7 +40,8 @@ class User:
 
     def to_dict(self):
         """Safe dictionary for JSON responses: the password hash is left out."""
-        return {"id": self.id, "full_name": self.full_name, "email": self.email, "role": self._role}
+        return {"id": self.id, "username": self.username, "full_name": self.full_name,
+                "email": self.email, "role": self._role}
 
     def can(self, action):
         """Inherited by every subclass unchanged; the answer differs only
@@ -65,18 +67,19 @@ class User:
         user_class = classes.get(row["role"])
         if user_class is None:
             raise ValueError(f"Unknown role: {row['role']}")
-        return user_class(row["id"], row["full_name"], row["email"], row.get("password_hash", ""))
+        return user_class(row["id"], row["username"], row["full_name"], row["email"],
+                          row.get("password_hash", ""))
 
     def __repr__(self):
-        return f"<{type(self).__name__} {self.id} {self.email}>"
+        return f"<{type(self).__name__} {self.id} {self.username}>"
 
 
 # Course topic: inheritance (each subclass inherits from User)
 class Coordinator(User):
     ALLOWED_ACTIONS = frozenset({"manage_users", "view_reports", "view_pipeline"})
 
-    def __init__(self, user_id, full_name, email, password_hash=""):
-        super().__init__(user_id, full_name, email, "coordinator", password_hash)
+    def __init__(self, user_id, username, full_name, email, password_hash=""):
+        super().__init__(user_id, username, full_name, email, "coordinator", password_hash)
 
     # Course topic: polymorphism (overridden methods)
     def dashboard_name(self):
@@ -92,8 +95,8 @@ class Coordinator(User):
 class Tutor(User):
     ALLOWED_ACTIONS = frozenset({"manage_availability", "manage_sessions"})
 
-    def __init__(self, user_id, full_name, email, password_hash=""):
-        super().__init__(user_id, full_name, email, "tutor", password_hash)
+    def __init__(self, user_id, username, full_name, email, password_hash=""):
+        super().__init__(user_id, username, full_name, email, "tutor", password_hash)
 
     def dashboard_name(self):
         return "Tutor Dashboard"
@@ -109,8 +112,8 @@ class Tutor(User):
 class Tutee(User):
     ALLOWED_ACTIONS = frozenset({"manage_requests"})
 
-    def __init__(self, user_id, full_name, email, password_hash=""):
-        super().__init__(user_id, full_name, email, "tutee", password_hash)
+    def __init__(self, user_id, username, full_name, email, password_hash=""):
+        super().__init__(user_id, username, full_name, email, "tutee", password_hash)
 
     def dashboard_name(self):
         return "Tutee Dashboard"

@@ -4,10 +4,15 @@ Safe to run again: users are matched by email and never duplicated, and the
 other tables are only filled while they are still empty.
 
 All names are invented and all emails use example.com (a domain reserved for
-examples). Every account uses the demo-only password below, which is
-listed in the README as the test login; it protects nothing real.
+examples). Usernames are coordinator1..20, tutor1..20 and tutee1..20.
+
+Password: every sample account gets the same demo password, which follows the
+password rules and is listed in the README so the panel can test the logins.
+To use a private password instead (for example on the live site), set
+SEED_PASSWORD in .env or on the host before the first start.
 """
 
+import os
 from datetime import date, timedelta
 
 from dotenv import load_dotenv
@@ -17,8 +22,9 @@ from models.constants import DAYS, ROLES, SUBJECTS
 from pipeline.validate import validate_availability, validate_request
 from services import db, holidays
 from services.matching import overlaps
+from services.validation import validate_password
 
-DEMO_PASSWORD = "tutoring123"  # Demo-only; documented in the README.
+DEMO_PASSWORD = "PeerTutoring#2026"  # Demo-only; documented in the README.
 USERS_PER_ROLE = 20
 
 FIRST_NAMES = ("Andrea", "Benjo", "Carla", "Dennis", "Elaine", "Franco", "Gwen", "Hector",
@@ -36,8 +42,18 @@ SESSION_COUNT = 24
 CANCELLED_SESSIONS = {5, 15}  # Course topic: sets
 
 
+def _username(role, number):
+    return f"{role}{number}"
+
+
 def _email(role, number):
-    return f"{role}{number}@example.com"
+    return f"{_username(role, number)}@example.com"
+
+
+def seed_password():
+    """SEED_PASSWORD if set, otherwise the demo password. Either way it must
+    pass the same password rules as every other account."""
+    return validate_password(os.environ.get("SEED_PASSWORD") or DEMO_PASSWORD)
 
 
 def _full_name(role_index, number):
@@ -48,25 +64,26 @@ def _full_name(role_index, number):
 
 
 def _seed_users():
-    """Create coordinator1..20, tutor1..20 and tutee1..20 if missing.
+    """Create users coordinator1..20, tutor1..20 and tutee1..20 if missing.
     Returns ({(role, number): user_id}, number of users added)."""
     # Hashing is slow on purpose (it protects passwords), so hash once and
-    # reuse it: every demo account has the same password anyway.
-    password_hash = generate_password_hash(DEMO_PASSWORD)
+    # reuse it: every sample account has the same password anyway.
+    password_hash = generate_password_hash(seed_password())
     ids = {}  # Course topic: dictionaries with tuple keys
     added = 0
     for role_index, role in enumerate(ROLES):
         number = 1
         # Course topic: while loop
         while number <= USERS_PER_ROLE:
-            email = _email(role, number)
-            existing = db.get_user_by_email(email)
+            username = _username(role, number)
+            existing = db.get_user_by_username(username)
             if existing:
                 ids[(role, number)] = existing["id"]
             else:
                 ids[(role, number)] = db.add_user({
+                    "username": username,
                     "full_name": _full_name(role_index, number),
-                    "email": email,
+                    "email": _email(role, number),
                     "password_hash": password_hash,
                     "role": role,
                 })
@@ -198,9 +215,12 @@ def seed(verbose=True):
 
     if verbose:
         print("Rows added:", added)
-        print("Test logins (password for all: " + DEMO_PASSWORD + "):")
+        if os.environ.get("SEED_PASSWORD"):
+            print("Test logins use the password in SEED_PASSWORD:")
+        else:
+            print("Test logins (demo password for all: " + DEMO_PASSWORD + "):")
         for role in ROLES:
-            print(f"  {role:<12} {_email(role, 1)}")
+            print(f"  {role:<12} username {_username(role, 1)}")
     return added
 
 

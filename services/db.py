@@ -24,7 +24,7 @@ SCHEMA_PATH = os.path.join(BASE_DIR, "services", "schema.sql")
 
 # Columns a caller may write for each table ("id" is created by SQLite).
 # Course topic: tuples
-USER_FIELDS = ("full_name", "email", "password_hash", "role")
+USER_FIELDS = ("username", "full_name", "email", "password_hash", "role")
 AVAILABILITY_FIELDS = ("tutor_id", "subject", "day", "start_time", "end_time")
 REQUEST_FIELDS = ("tutee_id", "subject", "date", "start_time", "end_time", "status")
 SESSION_FIELDS = ("request_id", "tutor_id", "tutee_id", "date", "start_time", "end_time", "status")
@@ -156,6 +156,10 @@ def get_users(role=None):
 
 def get_user(user_id):
     return _fetch_one("SELECT * FROM users WHERE id = ?", (user_id,))
+
+
+def get_user_by_username(username):
+    return _fetch_one("SELECT * FROM users WHERE username = ?", (username.strip().lower(),))
 
 
 def get_user_by_email(email):
