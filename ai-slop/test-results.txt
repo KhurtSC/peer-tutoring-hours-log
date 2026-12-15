@@ -1,0 +1,41 @@
+== AI slop version: python ai-slop/run_tests.py
+test_busy_tutor_is_not_matched (tests.test_overlaps.FindMatchesContractTests) ... ok
+test_no_match_returns_empty_list (tests.test_overlaps.FindMatchesContractTests) ... ok
+test_only_subject_and_schedule_fits_are_returned (tests.test_overlaps.FindMatchesContractTests) ... FAIL
+test_busy_tutee_gets_no_matches (tests.test_matching.FindMatchesTests) ... ok
+test_cancelled_and_back_to_back_sessions_do_not_block (tests.test_matching.FindMatchesTests) ... FAIL
+test_only_the_busy_tutor_is_left_out (tests.test_matching.FindMatchesTests) ... FAIL
+test_request_across_a_gap_does_not_match (tests.test_matching.FindMatchesTests) ... ok
+test_request_across_two_touching_slots_matches (tests.test_matching.FindMatchesTests) ... FAIL
+test_slot_exactly_the_request_time_matches (tests.test_matching.FindMatchesTests) ... FAIL
+test_slots_of_another_subject_are_not_joined (tests.test_matching.FindMatchesTests) ... ok
+test_tutors_are_sorted_and_listed_once (tests.test_matching.FindMatchesTests) ... FAIL
+test_tutee_with_a_session_at_that_time_gets_no_matches (tests.test_matching.MatchesApiTests) ... ok
+test_busy_tutor_is_left_out (tests.test_api_requests.MatchesApiTests) ... ok
+test_coordinator_can_see_matches (tests.test_api_requests.MatchesApiTests) ... ok
+test_missing_request (tests.test_api_requests.MatchesApiTests) ... ok
+test_other_tutee_is_forbidden (tests.test_api_requests.MatchesApiTests) ... ok
+test_tutee_sees_matching_tutors (tests.test_api_requests.MatchesApiTests) ... FAIL
+Ran 17 tests in 1.036s
+FAILED (failures=7)
+
+== Engineered version (services/matching.py), the same 17 tests
+test_busy_tutor_is_not_matched (tests.test_overlaps.FindMatchesContractTests) ... ok
+test_no_match_returns_empty_list (tests.test_overlaps.FindMatchesContractTests) ... ok
+test_only_subject_and_schedule_fits_are_returned (tests.test_overlaps.FindMatchesContractTests) ... ok
+test_busy_tutee_gets_no_matches (tests.test_matching.FindMatchesTests) ... ok
+test_cancelled_and_back_to_back_sessions_do_not_block (tests.test_matching.FindMatchesTests) ... ok
+test_only_the_busy_tutor_is_left_out (tests.test_matching.FindMatchesTests) ... ok
+test_request_across_a_gap_does_not_match (tests.test_matching.FindMatchesTests) ... ok
+test_request_across_two_touching_slots_matches (tests.test_matching.FindMatchesTests) ... ok
+test_slot_exactly_the_request_time_matches (tests.test_matching.FindMatchesTests) ... ok
+test_slots_of_another_subject_are_not_joined (tests.test_matching.FindMatchesTests) ... ok
+test_tutors_are_sorted_and_listed_once (tests.test_matching.FindMatchesTests) ... ok
+test_tutee_with_a_session_at_that_time_gets_no_matches (tests.test_matching.MatchesApiTests) ... ok
+test_busy_tutor_is_left_out (tests.test_api_requests.MatchesApiTests) ... ok
+test_coordinator_can_see_matches (tests.test_api_requests.MatchesApiTests) ... ok
+test_missing_request (tests.test_api_requests.MatchesApiTests) ... ok
+test_other_tutee_is_forbidden (tests.test_api_requests.MatchesApiTests) ... ok
+test_tutee_sees_matching_tutors (tests.test_api_requests.MatchesApiTests) ... ok
+Ran 17 tests in 1.036s
+OK
