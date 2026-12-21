@@ -35,6 +35,7 @@ each other, and tutors' service hours are recorded on paper.
 - Tutor profiles with subjects and free times
 - Tutee requests by form or CSV, checked and cleaned with a reason for every rejected row
 - Matching by subject and schedule, with no overlapping sessions for tutor or tutee
+- Tutor performance recommendations: eligible matches are ordered by a 0-100 score from completed hours (50%), completion rate (30%) and distinct tutees helped (20%); tutors without completed or cancelled sessions start at 50 and are labelled New
 - Session log with hours, service-hours summary, chart, export and certificate list
 - Add, view, edit and delete profiles, requests and sessions
 - Philippine holiday check (Nager.Date) and pages that work on a phone
@@ -50,9 +51,9 @@ each other, and tutors' service hours are recorded on paper.
 | Dashboard | `/` | Everyone | Numbers and shortcuts for the role |
 | Users | `/users` | Coordinator | Create, edit and delete accounts |
 | Free times | `/availability` | Tutor | Add, edit and delete free times on a weekly calendar |
-| Requests | `/requests` | Everyone | Tutees ask for tutoring on a week calendar; tutors see open requests; coordinators see all; matching tutors at `/requests/<id>` |
+| Requests | `/requests` | Everyone | Tutees ask for tutoring on a week calendar; tutors see open requests; coordinators see all; ranked matching tutors at `/requests/<id>` |
 | Sessions | `/sessions` | Everyone | Session log with status filter; tutors book (`/sessions/new`), edit, complete, cancel and delete |
-| Hours | `/reports` | Coordinator, Tutor | Hours per tutor, chart (`/reports/chart.png`), CSV export (`/reports/hours.csv`) and certificate list |
+| Hours | `/reports` | Coordinator, Tutor | Hours per tutor, chart (`/reports/chart.png`), CSV export (`/reports/hours.csv`) and certificate list; coordinators also see the Top performers KPI table |
 | Calendar | `/calendar` | Everyone | Connect or disconnect Google Calendar (reached from the "Connect Google Calendar" links) |
 | Pipeline | `/pipeline` | Coordinator | See below |
 | Architecture | `/architecture` | Everyone | The system architecture page |

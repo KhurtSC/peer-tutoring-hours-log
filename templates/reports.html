@@ -43,6 +43,27 @@
 </div>
 
 {% if me.role == 'coordinator' %}
+  <h2>Top performers</h2>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Rank</th><th>Tutor</th><th>Score</th><th>Completed hours</th><th>Completion rate</th><th>Different tutees</th></tr></thead>
+      <tbody>
+        {% for row in top_performers %}
+          <tr>
+            <td class="num">{{ loop.index }}</td>
+            <td>{{ row.full_name }}{% if row.label %} <span class="badge">{{ row.label }}</span>{% endif %}</td>
+            <td class="num">{{ row.score | round(2) }}/100</td>
+            <td class="num">{{ row.completed_hours | hours }}</td>
+            <td class="num">{{ (row.completion_rate * 100) | round(1) }}%</td>
+            <td class="num">{{ row.different_tutees }}</td>
+          </tr>
+        {% else %}
+          <tr><td colspan="6">No tutors yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
   <h2>Certificate list</h2>
   {% if certificates %}
     <ul>

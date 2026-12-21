@@ -32,7 +32,7 @@ from models.session import Session
 from models.user import User
 from pipeline.run import REJECTED_PATH, run_pipeline
 from pipeline.validate import validate_availability, validate_request
-from services import booking, calendar, db, google_sync, holidays, payments, reports
+from services import booking, calendar, db, google_sync, holidays, payments, performance, reports
 from services.payment_rules import amount_due
 from services.matching import find_matches
 
@@ -477,7 +477,9 @@ def request_detail(request_id):
     matches = []
     if not holiday and row["status"] in ("pending", "unmatched"):
         active = [s for s in db.get_sessions() if s["status"] != "cancelled"]
-        matches = find_matches(row, db.get_availability(), active)
+        eligible = find_matches(row, db.get_availability(), active)
+        scores = performance.performance_by_tutor(db.get_users("tutor"), db.get_sessions())
+        matches = performance.rank_matches(eligible, scores)
     return render_template("request_detail.html", req=row, matches=matches, holiday=holiday,
                            holiday_error=holidays.last_error(), names=_names())
 
@@ -823,9 +825,12 @@ def _hours_report():
 @page_role_required("coordinator", "tutor")
 def reports_page():
     report = _hours_report()
+    top_performers = []
+    if current_user().role == "coordinator":
+        top_performers = performance.performance_by_tutor(db.get_users("tutor"), db.get_sessions())
     return render_template("reports.html", report=report, required=REQUIRED_HOURS,
                            certificates=reports.certificate_list(report),
-                           total=sum(row["hours"] for row in report))
+                           total=sum(row["hours"] for row in report), top_performers=top_performers)
 
 
 @pages.route("/reports/chart.png")
