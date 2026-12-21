@@ -19,26 +19,41 @@
 </div>
 
 <div class="table-wrap">
-  <table>
+  <table class="sessions">
     <thead>
       <tr>
         <th>Date</th><th>Time</th><th>Hours</th>
         {% if me.role != 'tutor' %}<th>Tutor</th>{% endif %}
         {% if me.role != 'tutee' %}<th>Tutee</th>{% endif %}
         <th>Status</th>
+        <th>Payment</th>
         <th>Actions</th>
       </tr>
     </thead>
     <tbody>
       {% for s in sessions %}
         <tr>
-          <td>{{ s.date }}</td>
-          <td>{{ s.start_time }}–{{ s.end_time }}</td>
-          <td class="num">{{ s.duration_hours | hours }}</td>
-          {% if me.role != 'tutor' %}<td>{{ names.get(s.tutor_id, '?') }}</td>{% endif %}
-          {% if me.role != 'tutee' %}<td>{{ names.get(s.tutee_id, '?') }}</td>{% endif %}
-          <td><span class="badge {{ s.status }}">{{ s.status }}</span></td>
+          <td data-label="Date">{{ s.date }}</td>
+          <td data-label="Time">{{ s.start_time }}–{{ s.end_time }}</td>
+          <td data-label="Hours" class="num">{{ s.duration_hours | hours }}</td>
+          {% if me.role != 'tutor' %}<td data-label="Tutor">{{ names.get(s.tutor_id, '?') }}</td>{% endif %}
+          {% if me.role != 'tutee' %}<td data-label="Tutee">{{ names.get(s.tutee_id, '?') }}</td>{% endif %}
+          <td data-label="Status"><span class="badge {{ s.status }}">{{ s.status }}</span></td>
+          <td data-label="Payment">
+            {% if s.status == 'completed' %}
+              {% if paid[s.id] %}<span class="badge paid">Paid</span>{% else %}<span class="badge unpaid">Unpaid</span>{% endif %}
+            {% else %}<span class="muted">–</span>{% endif %}
+          </td>
           <td class="actions">
+            {% if me.role == 'tutee' and s.status == 'completed' and not paid[s.id] %}
+              {% if prices[s.tutor_id] %}
+                <form method="post" action="{{ url_for('pages.pay_session', session_id=s.id) }}">
+                  <button class="small" type="submit">Pay {{ prices[s.tutor_id] | peso }}</button>
+                </form>
+              {% else %}
+                <span class="muted">Tutor has not set a price</span>
+              {% endif %}
+            {% endif %}
             {% if me.role == 'tutor' %}
               {% if s.status == 'scheduled' %}
                 <form method="post" action="{{ url_for('pages.session_status', session_id=s.id, action='complete') }}">
@@ -59,7 +74,7 @@
           </td>
         </tr>
       {% else %}
-        <tr><td colspan="7">No sessions.</td></tr>
+        <tr><td colspan="8">No sessions.</td></tr>
       {% endfor %}
     </tbody>
   </table>
