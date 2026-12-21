@@ -84,7 +84,7 @@ CREATE TABLE IF NOT EXISTS calendar_events (
     PRIMARY KEY (session_id, user_id)
 );
 
--- Demo payments (PayMongo test mode). Money is stored as whole centavos.
+-- Demo payments (Xendit test mode). Money is stored as whole centavos.
 CREATE TABLE IF NOT EXISTS tutor_prices (
     tutor_id        INTEGER PRIMARY KEY REFERENCES users (id) ON DELETE CASCADE,
     price_centavos INTEGER NOT NULL CHECK (price_centavos >= 10000)
@@ -96,7 +96,7 @@ CREATE TABLE IF NOT EXISTS payments (
     amount_centavos INTEGER NOT NULL CHECK (amount_centavos > 0),
     status          TEXT NOT NULL DEFAULT 'pending'
                     CHECK (status IN ('pending', 'paid', 'failed')),
-    checkout_id     TEXT UNIQUE,  -- PayMongo Checkout Session id
+    checkout_id     TEXT UNIQUE,  -- Xendit Checkout Session id
     created_at      TEXT NOT NULL,
     paid_at         TEXT
 );

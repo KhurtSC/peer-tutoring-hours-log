@@ -1,5 +1,5 @@
-"""Payment pages: the tutor's price, the Pay button, Paid/Unpaid labels and the
-pay / success / cancel routes. PayMongo (services/payments.py) is always faked."""
+"""Payment pages: tutor pricing, Pay, Paid/Unpaid labels and return routes.
+Xendit (services/payments.py) is always faked."""
 
 from unittest.mock import patch
 
@@ -16,7 +16,7 @@ class PaymentPageTestCase(ApiTestCase):
     def html(self, response):
         return response.get_data(as_text=True)
 
-    def add_payment(self, checkout_id="cs_1"):
+    def add_payment(self, checkout_id="ps_test_1"):
         return self.run_db(db.add_payment, self.session, 15000, checkout_id, "2026-12-21T10:00:00")
 
     def mark_paid(self, payment_id):
@@ -93,12 +93,13 @@ class LabelTests(PaymentPageTestCase):
 
 
 class PayRouteTests(PaymentPageTestCase):
-    @patch("services.payments.start_checkout", return_value="https://checkout.paymongo.com/cs_test")
+    @patch("services.payments.start_checkout", return_value="https://checkout-staging.xendit.co/sessions/ps-test")
     def test_pay_sends_tutee_to_checkout(self, start):
         self.login_as(self.tutee)
         response = self.client.post(f"/sessions/{self.session}/pay")
         self.assertEqual(response.status_code, 302)
-        self.assertEqual(response.headers["Location"], "https://checkout.paymongo.com/cs_test")
+        self.assertEqual(response.headers["Location"],
+                         "https://checkout-staging.xendit.co/sessions/ps-test")
         session_id, user_id, success_url, cancel_url = start.call_args.args
         self.assertEqual((session_id, user_id), (self.session, self.tutee))
         self.assertTrue(success_url.endswith(f"/sessions/{self.session}/pay/success"))
@@ -106,18 +107,18 @@ class PayRouteTests(PaymentPageTestCase):
 
     @patch("services.payments.start_checkout",
            side_effect=payments.PaymentError("Online payment is not available right now."))
-    def test_paymongo_down_shows_friendly_message(self, start):
+    def test_xendit_down_shows_friendly_message(self, start):
         self.login_as(self.tutee)
         page = self.follow(self.client.post(f"/sessions/{self.session}/pay"))
         self.assertIn("Online payment is not available right now.", page)
 
-    def test_missing_paymongo_key_shows_setup_message(self):
+    def test_missing_xendit_key_shows_setup_message(self):
         self.login_as(self.tutee)
         page = self.follow(self.client.post(f"/sessions/{self.session}/pay"))
         self.assertIn("not configured yet", page)
 
     @patch("services.payments.start_checkout")
-    def test_rules_are_checked_before_paymongo(self, start):
+    def test_rules_are_checked_before_xendit(self, start):
         self.mark_paid(self.add_payment())
         self.login_as(self.tutee)
         self.assertIn("already paid", self.follow(self.client.post(f"/sessions/{self.session}/pay")))
@@ -131,7 +132,7 @@ class PayRouteTests(PaymentPageTestCase):
 
 
 class ReturnRouteTests(PaymentPageTestCase):
-    def test_success_confirms_with_paymongo(self):
+    def test_success_confirms_with_xendit(self):
         payment = self.add_payment()
 
         def confirm(payment_id):
@@ -171,10 +172,10 @@ class ReturnRouteTests(PaymentPageTestCase):
             page = self.follow(self.client.get(f"/sessions/{self.session}/pay/success"))
         self.assertIn("still being processed", page)
 
-    def test_paymongo_down_on_return(self):
+    def test_xendit_down_on_return(self):
         self.add_payment()
         self.login_as(self.tutee)
-        with patch("services.payments.confirm_payment", side_effect=payments.PaymentError("PayMongo is down.")):
+        with patch("services.payments.confirm_payment", side_effect=payments.PaymentError("Xendit is down.")):
             page = self.follow(self.client.get(f"/sessions/{self.session}/pay/success"))
         self.assertIn("could not confirm your payment yet", page)
 
