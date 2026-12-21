@@ -20,7 +20,7 @@ from models.errors import NotFoundError, PermissionDeniedError, ValidationError
 from models.session import Session
 from models.user import User
 from pipeline.validate import validate_availability, validate_request
-from services import booking, db, holidays
+from services import booking, db, holidays, performance
 from services.matching import find_matches
 from services.validation import clean_id
 
@@ -242,7 +242,12 @@ def request_matches(request_id):
         # lead to a booking that fails with 400.
         return jsonify([])
     active_sessions = [s for s in db.get_sessions() if s["status"] != "cancelled"]
-    return jsonify(find_matches(tutoring_request, db.get_availability(), active_sessions))
+    eligible = find_matches(tutoring_request, db.get_availability(), active_sessions)
+    scores = performance.performance_by_tutor(db.get_users("tutor"), db.get_sessions())
+    ranked = performance.rank_matches(eligible, scores)
+    # Scores affect order only. Keep the public JSON shape unchanged.
+    return jsonify([{key: value for key, value in match.items()
+                     if key not in ("rank", "score", "label")} for match in ranked])
 
 
 # ---------------------------------------------------------------- sessions

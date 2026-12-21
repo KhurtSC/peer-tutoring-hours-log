@@ -16,10 +16,19 @@
   <p class="muted">These tutors teach {{ req.subject }} at that time and are free. A tutor will book the session.</p>
   <div class="table-wrap">
     <table>
-      <thead><tr><th>Tutor</th><th>Date</th><th>Time</th></tr></thead>
+      <thead><tr><th>Rank</th><th>Tutor</th><th>Score</th><th>Date</th><th>Time</th></tr></thead>
       <tbody>
         {% for match in matches %}
-          <tr><td>{{ names.get(match.tutor_id, '?') }}</td><td>{{ match.date }}</td><td>{{ match.start_time }}–{{ match.end_time }}</td></tr>
+          <tr>
+            <td class="num">{{ match.rank }}</td>
+            <td>
+              {{ names.get(match.tutor_id, '?') }}
+              {% if loop.first %}<span class="badge completed">Top recommended</span>{% endif %}
+              {% if match.label %}<span class="badge">{{ match.label }}</span>{% endif %}
+            </td>
+            <td class="num">{{ match.score | round(2) }}/100</td>
+            <td>{{ match.date }}</td><td>{{ match.start_time }}-{{ match.end_time }}</td>
+          </tr>
         {% endfor %}
       </tbody>
     </table>
