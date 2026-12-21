@@ -177,6 +177,7 @@
       <div class="card"><strong>Matching</strong><span class="note"><code>services/matching.py</code>: subject and free time (touching slots joined), no clash for tutor or tutee</span><span class="badge live">Live</span></div>
       <div class="card"><strong>Processing pipeline</strong><span class="note"><code>python -m pipeline.run</code>: six stage classes, each logged to <code>pipeline_runs</code></span><span class="badge live">Live</span></div>
       <div class="card"><strong>Holiday check</strong><span class="note"><code>services/holidays.py</code>: fixed list of PH holidays for now</span><span class="badge sim">Simulated</span></div>
+      <div class="card"><strong>Payments</strong><span class="note"><code>services/payments.py</code>: creates and verifies PayMongo hosted checkouts; needs a test key</span><span class="badge planned">Planned</span></div>
     </div>
   </div>
   <p class="link">Parameterized SQL through Python's <code>sqlite3</code>; the pipeline reads CSV files with the <code>csv</code> module</p>
@@ -184,18 +185,19 @@
   <div class="layer" style="--layer-color: var(--data)">
     <div class="layer-name">Data<small>SQLite and files</small></div>
     <div class="cards">
-      <div class="card"><strong>SQLite database</strong><span class="note">users, availability, requests, sessions, pipeline_runs</span><span class="badge live">Live</span></div>
+      <div class="card"><strong>SQLite database</strong><span class="note">users, availability, requests, sessions, pipeline_runs, Google Calendar tokens/events, tutor prices and payments</span><span class="badge live">Live</span></div>
       <div class="card"><strong>Sample data</strong><span class="note"><code>python -m scripts.seed</code>: 20 users per role, 20+ rows per table; runs automatically when the database is empty</span><span class="badge live">Live</span></div>
       <div class="card"><strong>Raw CSV input</strong><span class="note"><code>data/raw/requests.csv</code>: 22 valid rows and 5 bad ones</span><span class="badge live">Live</span></div>
       <div class="card"><strong>Processed output</strong><span class="note"><code>data/processed/rejected.csv</code>: rejected rows and reasons of the last run</span><span class="badge live">Live</span></div>
     </div>
   </div>
-  <p class="link">Backend only: HTTPS GET with a timeout, cached results and a friendly message on failure</p>
+  <p class="link">Backend only: HTTPS calls with timeouts; optional integrations stay off until their credentials are set</p>
 
   <div class="layer" style="--layer-color: var(--external)">
-    <div class="layer-name">External APIs<small>no key needed</small></div>
+    <div class="layer-name">External APIs<small>keys where required</small></div>
     <div class="cards">
       <div class="card"><strong>Nager.Date</strong><span class="note">Philippine public holidays, so no session is booked on one. Currently a fixed list stands in for it</span><span class="badge sim">Simulated</span></div>
+      <div class="card"><strong>PayMongo Hosted Checkout</strong><span class="note">Test-mode checkout for completed tutoring sessions; payment state is verified server-side</span><span class="badge planned">Planned</span></div>
     </div>
   </div>
 </section>
@@ -289,7 +291,6 @@
       <li>Chat or video calls</li>
       <li>Email or SMS notifications</li>
       <li>An hour-approval step</li>
-      <li>Payments of any kind</li>
       <li>Roles beyond coordinator, tutor and tutee</li>
       <li>A frontend framework or animations</li>
     </ul>
