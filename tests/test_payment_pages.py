@@ -111,10 +111,10 @@ class PayRouteTests(PaymentPageTestCase):
         page = self.follow(self.client.post(f"/sessions/{self.session}/pay"))
         self.assertIn("Online payment is not available right now.", page)
 
-    def test_placeholder_payments_module_is_friendly(self):
+    def test_missing_paymongo_key_shows_setup_message(self):
         self.login_as(self.tutee)
         page = self.follow(self.client.post(f"/sessions/{self.session}/pay"))
-        self.assertIn("not set up", page)
+        self.assertIn("not configured yet", page)
 
     @patch("services.payments.start_checkout")
     def test_rules_are_checked_before_paymongo(self, start):

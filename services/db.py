@@ -354,6 +354,10 @@ def get_payment_by_checkout(checkout_id):
     return _fetch_one("SELECT * FROM payments WHERE checkout_id = ?", (checkout_id,))
 
 
+def get_payment(payment_id):
+    return _fetch_one("SELECT * FROM payments WHERE id = ?", (payment_id,))
+
+
 def is_session_paid(session_id):
     return bool(get_payments(session_id=session_id, status="paid"))
 
