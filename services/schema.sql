@@ -83,3 +83,24 @@ CREATE TABLE IF NOT EXISTS calendar_events (
     event_id   TEXT NOT NULL,
     PRIMARY KEY (session_id, user_id)
 );
+
+-- Demo payments (PayMongo test mode). Money is stored as whole centavos.
+CREATE TABLE IF NOT EXISTS tutor_prices (
+    tutor_id        INTEGER PRIMARY KEY REFERENCES users (id) ON DELETE CASCADE,
+    price_centavos INTEGER NOT NULL CHECK (price_centavos >= 10000)
+);
+
+CREATE TABLE IF NOT EXISTS payments (
+    id              INTEGER PRIMARY KEY AUTOINCREMENT,
+    session_id      INTEGER NOT NULL REFERENCES sessions (id) ON DELETE CASCADE,
+    amount_centavos INTEGER NOT NULL CHECK (amount_centavos > 0),
+    status          TEXT NOT NULL DEFAULT 'pending'
+                    CHECK (status IN ('pending', 'paid', 'failed')),
+    checkout_id     TEXT UNIQUE,  -- PayMongo Checkout Session id
+    created_at      TEXT NOT NULL,
+    paid_at         TEXT
+);
+
+-- A session can have many attempts but only one successful payment.
+CREATE UNIQUE INDEX IF NOT EXISTS one_paid_payment
+    ON payments (session_id) WHERE status = 'paid';

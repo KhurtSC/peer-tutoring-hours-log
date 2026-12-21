@@ -323,3 +323,55 @@ def get_calendar_event_ids(user_id):
         rows = connection.execute("SELECT event_id FROM calendar_events WHERE user_id = ?",
                                   (user_id,)).fetchall()
     return {row["event_id"] for row in rows}
+
+
+# ---------------------------------------------------------------- payments
+
+def set_tutor_price(tutor_id, price_centavos):
+    with _connect() as connection:
+        connection.execute("INSERT OR REPLACE INTO tutor_prices (tutor_id, price_centavos) "
+                           "VALUES (?, ?)", (tutor_id, price_centavos))
+
+
+def get_tutor_price(tutor_id):
+    """Price per session in centavos, or None if the tutor has not set one."""
+    row = _fetch_one("SELECT price_centavos FROM tutor_prices WHERE tutor_id = ?", (tutor_id,))
+    return row["price_centavos"] if row else None
+
+
+def add_payment(session_id, amount_centavos, checkout_id, created_at):
+    """Save a 'pending' payment and return its id."""
+    fields = ("session_id", "amount_centavos", "checkout_id", "created_at")
+    return _insert("payments", fields,
+                   dict(zip(fields, (session_id, amount_centavos, checkout_id, created_at))))
+
+
+def get_payments(session_id=None, status=None):
+    return _select("payments", {"session_id": session_id, "status": status})
+
+
+def get_payment_by_checkout(checkout_id):
+    return _fetch_one("SELECT * FROM payments WHERE checkout_id = ?", (checkout_id,))
+
+
+def is_session_paid(session_id):
+    return bool(get_payments(session_id=session_id, status="paid"))
+
+
+def mark_payment_paid(payment_id, paid_at):
+    """True if this call marked it paid. False if the payment does not exist,
+    or the session already has a successful payment."""
+    try:
+        with _connect() as connection:
+            cursor = connection.execute(
+                "UPDATE payments SET status = 'paid', paid_at = ? "
+                "WHERE id = ? AND status != 'paid'", (paid_at, payment_id))
+            return cursor.rowcount > 0
+    except sqlite3.IntegrityError:
+        return False
+
+
+def mark_payment_failed(payment_id):
+    with _connect() as connection:
+        connection.execute("UPDATE payments SET status = 'failed' "
+                           "WHERE id = ? AND status = 'pending'", (payment_id,))
