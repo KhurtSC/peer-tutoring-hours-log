@@ -123,4 +123,4 @@ class PaymentTests(ApiTestCase):
         self.app.config["PAYMONGO_SECRET_KEY"] = "sk_live_not_allowed"
         with self.assertRaisesRegex(payments.PaymentError, "test key"):
             self.run_service(payments.create_checkout, self.session_id, self.tutee,
-                             "https://example.test/success", "https://example.test/cancel")\n
+                             "https://example.test/success", "https://example.test/cancel")
