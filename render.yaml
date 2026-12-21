@@ -23,5 +23,5 @@ services:
         sync: false
       - key: GOOGLE_REDIRECT_URI
         value: https://peer-tutoring-hours-log.onrender.com/calendar/callback
-      - key: PAYMONGO_SECRET_KEY # Add a PayMongo test key in the Render dashboard; never commit it.
+      - key: XENDIT_SECRET_KEY # Add a Xendit development key in the Render dashboard; never commit it.
         sync: false

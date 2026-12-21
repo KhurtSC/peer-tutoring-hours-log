@@ -648,7 +648,7 @@ def session_delete(session_id):
 
 
 # ---------------------------------------------------------------- payments (tutee)
-# The rules live in services/payment_rules.py and PayMongo in services/payments.py.
+# The rules live in services/payment_rules.py and Xendit in services/payments.py.
 
 def _pay_urls(session_id):
     # The live site sits behind Render's HTTPS proxy, so Flask may see plain http.
@@ -662,11 +662,11 @@ def _pay_urls(session_id):
 def pay_session(session_id):
     success_url, cancel_url = _pay_urls(session_id)
     try:
-        amount_due(session_id, current_user().id)  # Friendly message before calling PayMongo.
+        amount_due(session_id, current_user().id)  # Friendly message before calling Xendit.
         checkout_url = payments.start_checkout(session_id, current_user().id, success_url, cancel_url)
     except AppError as problem:  # Not your session, not completed, no price, already paid.
         flash(problem.message, "error")
-    except payments.PaymentError as problem:  # PayMongo down or not set up.
+    except payments.PaymentError as problem:  # Xendit down or not set up.
         flash(problem.message, "error")
     else:
         return redirect(checkout_url)
@@ -687,7 +687,7 @@ def pay_success(session_id):
     if db.is_session_paid(session_id):  # e.g. the page was refreshed.
         flash("This session is paid. Thank you!", "success")
         return redirect(url_for("pages.sessions_page"))
-    # Never trust this link alone: ask PayMongo about each open checkout.
+    # Never trust this link alone: ask Xendit about each open checkout.
     try:
         for payment in db.get_payments(session_id=session_id, status="pending"):
             payments.confirm_payment(payment["id"])

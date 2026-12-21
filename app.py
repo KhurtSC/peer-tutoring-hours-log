@@ -53,8 +53,8 @@ def create_app(config=None):
         # The exact callback URL registered in Google Cloud. Blank means this
         # app's /calendar/callback address as Flask sees it.
         GOOGLE_REDIRECT_URI=os.environ.get("GOOGLE_REDIRECT_URI", ""),
-        # PayMongo Hosted Checkout stays off until a test secret key is set.
-        PAYMONGO_SECRET_KEY=os.environ.get("PAYMONGO_SECRET_KEY", ""),
+        # Xendit hosted checkout stays off until a development secret key is set.
+        XENDIT_SECRET_KEY=os.environ.get("XENDIT_SECRET_KEY", ""),
     )
     if config:
         app.config.update(config)
