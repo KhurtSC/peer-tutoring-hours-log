@@ -17,6 +17,7 @@ import csv
 import os
 import secrets
 from datetime import datetime, timedelta
+from decimal import Decimal, InvalidOperation
 from functools import wraps
 
 from flask import (Blueprint, Response, abort, current_app, flash, redirect, render_template,
@@ -26,12 +27,13 @@ from werkzeug.exceptions import TooManyRequests
 
 from auth import authenticate, current_user, log_in, log_out
 from models.constants import DAYS, LOCKOUT_MINUTES, REQUIRED_HOURS, ROLES, SESSION_STATUSES, SUBJECTS
-from models.errors import AppError, PermissionDeniedError
+from models.errors import AppError, PermissionDeniedError, ValidationError
 from models.session import Session
 from models.user import User
 from pipeline.run import REJECTED_PATH, run_pipeline
 from pipeline.validate import validate_availability, validate_request
-from services import booking, calendar, db, google_sync, holidays, reports
+from services import booking, calendar, db, google_sync, holidays, payments, reports
+from services.payment_rules import amount_due
 from services.matching import find_matches
 
 pages = Blueprint("pages", __name__)
@@ -96,6 +98,12 @@ def template_globals():
 def hours_filter(value):
     """1.5 -> '1.5', 2.0 -> '2', for showing hours."""
     return f"{value:.2f}".rstrip("0").rstrip(".")
+
+
+@pages.app_template_filter("peso")
+def peso_filter(centavos):
+    """15000 -> '₱150.00'. Money is stored as whole centavos."""
+    return f"₱{centavos / 100:,.2f}"
 
 
 # ---------------------------------------------------------------- login / logout
@@ -260,6 +268,38 @@ def _slot_picker_data(user, editing_id=None):
     }
 
 
+MIN_PRICE_CENTAVOS = 10000  # ₱100, the lowest price a tutor may set.
+
+
+def _price_to_centavos(text):
+    """'150' or '150.50' (pesos) -> 15000 or 15050 centavos. Raises ValidationError."""
+    try:
+        pesos = Decimal(text.replace(",", "").replace("₱", "").strip())
+    except InvalidOperation:
+        raise ValidationError("Enter the price as a number of pesos, for example 150.")
+    if not pesos.is_finite() or pesos != pesos.quantize(Decimal("0.01")):
+        raise ValidationError("Enter the price as a number of pesos, for example 150.")
+    centavos = int(pesos * 100)
+    if centavos < MIN_PRICE_CENTAVOS:
+        raise ValidationError("The price must be at least ₱100.")
+    if centavos > 100_000_00:
+        raise ValidationError("The price must be at most ₱100,000.")
+    return centavos
+
+
+@pages.post("/availability/price")
+@page_role_required("tutor")
+def price_save():
+    text = request.form.get("price", "")
+    try:
+        db.set_tutor_price(current_user().id, _price_to_centavos(text))
+    except AppError as problem:
+        flash(problem.message, "error")
+    else:
+        flash("Price per session saved.", "success")
+    return redirect(url_for("pages.availability_page"))
+
+
 @pages.route("/availability", methods=["GET", "POST"])
 @page_role_required("tutor")
 def availability_page():
@@ -277,6 +317,7 @@ def availability_page():
     slots = db.get_availability(current_user().id)
     slots.sort(key=lambda slot: (DAYS.index(slot["day"]), slot["start_time"]))
     return render_template("availability.html", slots=slots, form=form, error=error,
+                           price=db.get_tutor_price(current_user().id),
                            picker=_slot_picker_data(current_user())), \
         (400 if error else 200)
 
@@ -515,7 +556,11 @@ def sessions_page():
     rows = [Session.from_row(row).to_dict() for row in db.get_sessions(status=status)
             if user.can_view_session(row)]
     rows.sort(key=lambda row: (row["date"], row["start_time"]), reverse=True)
+    # Paid/Unpaid labels for completed sessions, and the price a tutee would pay.
+    paid = {row["id"]: db.is_session_paid(row["id"]) for row in rows if row["status"] == "completed"}
+    prices = {row["tutor_id"]: db.get_tutor_price(row["tutor_id"]) for row in rows}
     return render_template("sessions.html", sessions=rows, status=status, names=names,
+                           paid=paid, prices=prices,
                            google_connected=google_sync.is_configured() and google_sync.is_connected(user.id))
 
 
@@ -599,6 +644,70 @@ def session_delete(session_id):
         return _not_allowed(problem.message)
     booking.remove_session(row)
     flash("Session deleted.", "success")
+    return redirect(url_for("pages.sessions_page"))
+
+
+# ---------------------------------------------------------------- payments (tutee)
+# The rules live in services/payment_rules.py and PayMongo in services/payments.py.
+
+def _pay_urls(session_id):
+    # The live site sits behind Render's HTTPS proxy, so Flask may see plain http.
+    scheme = "https" if current_app.config["SESSION_COOKIE_SECURE"] else None
+    return tuple(url_for(name, session_id=session_id, _external=True, _scheme=scheme)
+                 for name in ("pages.pay_success", "pages.pay_cancel"))
+
+
+@pages.post("/sessions/<int:session_id>/pay")
+@page_role_required("tutee")
+def pay_session(session_id):
+    success_url, cancel_url = _pay_urls(session_id)
+    try:
+        amount_due(session_id, current_user().id)  # Friendly message before calling PayMongo.
+        checkout_url = payments.start_checkout(session_id, current_user().id, success_url, cancel_url)
+    except AppError as problem:  # Not your session, not completed, no price, already paid.
+        flash(problem.message, "error")
+    except payments.PaymentError as problem:  # PayMongo down or not set up.
+        flash(problem.message, "error")
+    else:
+        return redirect(checkout_url)
+    return redirect(url_for("pages.sessions_page"))
+
+
+def _own_paid_session(session_id):
+    row = db.get_session(session_id)
+    if row is None or row["tutee_id"] != current_user().id:
+        abort(404)
+    return row
+
+
+@pages.route("/sessions/<int:session_id>/pay/success")
+@page_role_required("tutee")
+def pay_success(session_id):
+    _own_paid_session(session_id)
+    if db.is_session_paid(session_id):  # e.g. the page was refreshed.
+        flash("This session is paid. Thank you!", "success")
+        return redirect(url_for("pages.sessions_page"))
+    # Never trust this link alone: ask PayMongo about each open checkout.
+    try:
+        for payment in db.get_payments(session_id=session_id, status="pending"):
+            payments.confirm_payment(payment["id"])
+    except payments.PaymentError as problem:
+        flash(f"We could not confirm your payment yet. {problem.message}", "warning")
+        return redirect(url_for("pages.sessions_page"))
+    if db.is_session_paid(session_id):
+        flash("Payment received. Thank you!", "success")
+    elif db.get_payments(session_id=session_id, status="pending"):
+        flash("Your payment is still being processed. Check back in a few minutes.", "warning")
+    else:
+        flash("The payment did not go through. You were not charged; you can try again.", "error")
+    return redirect(url_for("pages.sessions_page"))
+
+
+@pages.route("/sessions/<int:session_id>/pay/cancel")
+@page_role_required("tutee")
+def pay_cancel(session_id):
+    _own_paid_session(session_id)
+    flash("Payment cancelled. You were not charged.", "warning")
     return redirect(url_for("pages.sessions_page"))
 
 

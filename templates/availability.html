@@ -5,6 +5,18 @@
 <p class="muted">Tutees are matched to you when a request's subject, weekday and time fit inside these.</p>
 
 <section class="card">
+  <h2 style="margin-top:0">Price per session</h2>
+  <p class="muted">Tutees pay this flat price online after a completed session.
+    {% if price %}Your price now: <strong>{{ price | peso }}</strong>.{% else %}You have not set a price yet, so tutees cannot pay you.{% endif %}</p>
+  <form class="inline-form" method="post" action="{{ url_for('pages.price_save') }}">
+    <label for="price">Price in pesos <span class="hint">At least ₱100</span></label>
+    <input id="price" name="price" type="number" inputmode="decimal" min="100" max="100000" step="0.01"
+           value="{{ '%.2f' % (price / 100) if price else '' }}" required>
+    <button type="submit">Save price</button>
+  </form>
+</section>
+
+<section class="card">
   <h2 style="margin-top:0">Add a free time</h2>
   {% set button = 'Add free time' %}
   {% include "_slot_fields.html" %}

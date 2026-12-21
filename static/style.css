@@ -283,6 +283,19 @@ td.actions > * { display: inline-flex; margin: 0.2rem 0.35rem 0.2rem 0; vertical
 .badge.pending, .badge.scheduled { color: var(--amber); background: var(--amber-soft); }
 .badge.matched, .badge.completed { color: var(--green); background: var(--green-soft); }
 .badge.cancelled, .badge.unmatched { color: var(--red); background: var(--red-soft); }
+.badge.paid { color: var(--green); background: var(--green-soft); }
+.badge.unpaid { color: var(--amber); background: var(--amber-soft); }
+
+/* Phones: each session becomes a block, so the Pay button needs no sideways scrolling. */
+@media (max-width: 600px) {
+  .sessions thead { display: none; }
+  .sessions, .sessions tbody, .sessions tr, .sessions td { display: block; }
+  .sessions tr { padding: 0.5rem 0; border-top: 1px solid var(--line); }
+  .sessions td { border: 0; padding: 0.2rem 1rem; }
+  .sessions td.num { text-align: left; }
+  .sessions td[data-label]::before { content: attr(data-label) ": "; color: var(--muted); }
+  .sessions td.actions { display: block; }
+}
 
 /* Hours chart: a light and a dark picture; the page shows the one for its theme. */
 .chart img { display: block; width: 100%; height: auto; }
